@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "seed": "node db.js --seed",
-    "locks": "node scripts/locks.js"
+    "locks": "node scripts/locks.js",
+    "showcase": "node showcase/server.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

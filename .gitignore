@@ -7,3 +7,8 @@ uploads/*
 .DS_Store
 npm-debug.log*
 .claude/
+
+# 쇼케이스 로컬 데이터
+showcase/data/
+showcase/uploads/*
+!showcase/uploads/.gitkeep

@@ -1,0 +1,149 @@
+/* =========================================================================
+   쇼케이스 — 고객 화면 (모바일 우선)
+   ========================================================================= */
+:root {
+  --bg: #12100f;
+  --card: #1d1917;
+  --card-2: #272220;
+  --line: rgba(255, 255, 255, 0.09);
+  --ink: #f2ece5;
+  --muted: #a69c91;
+  --gold: #e7c37a;
+  --accent: #c69a6b;
+  --kakao: #fee500;
+  --kakao-text: #191600;
+  --radius: 16px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Pretendard", "Noto Sans KR", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; }
+button, input, textarea, select { font: inherit; }
+.app { max-width: 720px; margin: 0 auto; min-height: 100vh; }
+.view { animation: fade 0.2s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 상단 ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  background: rgba(18, 16, 15, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .back {
+  width: 38px; height: 38px; flex: none;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card-2); color: var(--ink);
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.topbar .back:active { filter: brightness(1.3); }
+.topbar .title { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
+.topbar .title small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.hero { padding: 26px 18px 10px; text-align: center; }
+.hero h1 { margin: 0; font-size: 23px; font-weight: 900; letter-spacing: 0.4px; }
+.hero p { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+
+/* ---------- 필터 칩 ---------- */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto;
+  padding: 14px 16px 6px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card-2);
+  color: var(--muted); font-size: 13.5px; font-weight: 700; cursor: pointer;
+}
+.chip.on { background: var(--gold); border-color: var(--gold); color: #1a1409; }
+
+/* ---------- 피드 ---------- */
+.feed {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  padding: 12px 16px 28px;
+}
+@media (max-width: 330px) { .feed { grid-template-columns: 1fr; } }
+.item {
+  background: var(--card); border-radius: var(--radius);
+  overflow: hidden; cursor: pointer; text-align: left;
+  border: 0; padding: 0; color: inherit;
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease;
+}
+.item:active { transform: scale(0.98); }
+.item .ph, .item img { width: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; background: var(--card-2); }
+.item .ph { display: grid; place-items: center; font-size: 34px; }
+.item .body { padding: 10px 12px 13px; }
+.item .brand { font-size: 11px; font-weight: 800; color: var(--gold); letter-spacing: 0.8px; }
+.item .name { margin-top: 3px; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.item .sum { margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+.item .price { margin-top: 7px; font-size: 14px; font-weight: 900; color: var(--gold); }
+.item .pin { font-size: 11px; color: var(--muted); }
+
+.more { display: block; width: calc(100% - 32px); margin: 0 16px 30px; padding: 13px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--card-2);
+  color: var(--ink); font-weight: 700; cursor: pointer; }
+.empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+.footer { padding: 26px 16px 40px; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* ---------- 상세 ---------- */
+.p-hero { background: var(--card-2); }
+.p-hero img { width: 100%; display: block; }
+.p-hero .ph { display: grid; place-items: center; aspect-ratio: 1/1; font-size: 64px; }
+.section { padding: 18px 16px; }
+.p-brand { font-size: 12px; font-weight: 800; color: var(--gold); letter-spacing: 1px; }
+.p-name { margin: 5px 0 0; font-size: 21px; font-weight: 800; line-height: 1.35; }
+.p-price { margin-top: 9px; font-size: 22px; font-weight: 900; color: var(--gold); }
+.p-sum { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; white-space: pre-wrap; }
+.p-detail h2, .p-ask h2 { margin: 0 0 12px; font-size: 15px; }
+.p-block { margin-bottom: 20px; }
+.p-block:last-child { margin-bottom: 0; }
+.p-block img { width: 100%; border-radius: 12px; display: block; }
+.p-block p { margin: 10px 2px 0; color: var(--muted); font-size: 14.5px; line-height: 1.8; white-space: pre-wrap; }
+
+/* ---------- 문의 폼 ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.field input, .field textarea {
+  width: 100%; padding: 11px 13px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--card-2); color: var(--ink);
+  font-size: 15px; /* 16px 미만이면 iOS 가 자동 확대하므로 15 이상 유지 */
+}
+.field textarea { resize: vertical; min-height: 92px; line-height: 1.7; }
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+.btn {
+  width: 100%; padding: 14px; border-radius: 12px; border: 0;
+  background: var(--gold); color: #1a1409; font-weight: 800; font-size: 15px; cursor: pointer;
+}
+.btn:active { filter: brightness(0.93); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.btn-kakao { background: var(--kakao); color: var(--kakao-text); }
+.err { margin-top: 10px; color: #ff8f8f; font-size: 13px; min-height: 18px; }
+.ok { padding: 18px; text-align: center; color: var(--gold); font-weight: 700; }
+
+/* 하단 고정 문의 바 */
+.book-bar {
+  position: sticky; bottom: 0; z-index: 15;
+  display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 70%, rgba(18, 16, 15, 0));
+}
+.book-bar .btn { flex: 1; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(12px);
+  background: #2c2522; color: var(--ink); padding: 11px 18px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: 13.5px; font-weight: 700;
+  opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 50;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
