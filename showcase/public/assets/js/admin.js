@@ -50,7 +50,7 @@
     toast._t = setTimeout(() => (t.className = "toast"), 2600);
   }
   function imgOr(url, alt) {
-    return url ? `<img src="${esc(url)}" alt="${esc(alt || "")}" />` : `<div class="ph">🛍️</div>`;
+    return url ? `<img src="${esc(url)}" alt="${esc(alt || "")}" />` : `<div class="ph"></div>`;
   }
   function when(s) { return String(s || "").slice(0, 16).replace("T", " "); }
 
@@ -68,14 +68,16 @@
       <div class="a-root"><div class="login-wrap">
         <h1>쇼케이스 관리자</h1>
         <div class="sub">상품을 올리고 문의를 확인합니다</div>
-        <div class="card">
-          <div class="field"><label>아이디</label><input id="u" type="text" autocomplete="username" /></div>
-          <div class="field"><label>비밀번호</label><input id="p" type="password" autocomplete="current-password" /></div>
-          <button class="btn" id="go">로그인</button>
+        <form class="card" id="lf">
+          <div class="field"><label>아이디</label><input id="u" name="username" type="text" autocomplete="username" /></div>
+          <div class="field"><label>비밀번호</label><input id="p" name="password" type="password" autocomplete="current-password" /></div>
+          <button class="btn" type="submit">로그인</button>
           <div class="err" id="e"></div>
-        </div>
+        </form>
       </div></div>`;
-    const go = async () => {
+    /* form 으로 감싸야 어느 칸에서 엔터를 쳐도 제출되고, 비밀번호 관리자도 저장을 제안한다 */
+    document.getElementById("lf").onsubmit = async (ev) => {
+      ev.preventDefault();
       const e = document.getElementById("e");
       e.textContent = "";
       try {
@@ -86,17 +88,15 @@
         render();
       } catch (err) { e.textContent = err.message; }
     };
-    document.getElementById("go").onclick = go;
-    document.getElementById("p").onkeydown = (ev) => ev.key === "Enter" && go();
     document.getElementById("u").focus();
   }
 
   /* ---------- 셸 ---------- */
   const TABS = [
-    { id: "products", icon: "📦", label: "상품" },
-    { id: "inquiries", icon: "💬", label: "문의함" },
-    { id: "settings", icon: "⚙️", label: "설정" },
-    { id: "password", icon: "🔑", label: "비밀번호" },
+    { id: "products", label: "상품" },
+    { id: "inquiries", label: "문의함" },
+    { id: "settings", label: "설정" },
+    { id: "password", label: "비밀번호" },
   ];
 
   function renderShell() {
@@ -109,7 +109,7 @@
         <div class="a-body">
           <nav class="a-nav">${TABS.map((t) => `
             <button data-tab="${t.id}" class="${t.id === state.tab ? "on" : ""}">
-              ${t.icon} ${t.label}
+              ${t.label}
               ${t.id === "inquiries" && state.newCount ? `<span class="badge">${state.newCount}</span>` : ""}
             </button>`).join("")}</nav>
           <main class="a-main" id="main"><div class="empty">불러오는 중…</div></main>
@@ -144,18 +144,18 @@
         <div class="p-item">
           <div class="p-thumb">${imgOr(p.thumb || p.image, p.title)}</div>
           <div class="p-main">
-            <div class="t">${p.pinned ? "📌 " : ""}${esc(p.title)}</div>
-            <div class="m">${[tagName(p.tag), p.brand, when(p.created_at)].filter(Boolean).map(esc).join(" · ")}</div>
+            <div class="t">${esc(p.title)}</div>
+            <div class="m">${[p.pinned ? "고정" : "", tagName(p.tag), p.brand, when(p.created_at)].filter(Boolean).map(esc).join(" · ")}</div>
           </div>
           <div class="p-price">${esc(p.price || "문의")}</div>
-          <button class="icon-btn" data-edit="${p.id}" title="수정">✏️</button>
-          <button class="icon-btn" data-del="${p.id}" title="삭제">🗑️</button>
+          <button class="btn-ghost" data-edit="${p.id}">수정</button>
+          <button class="btn-ghost" data-del="${p.id}">삭제</button>
         </div>`).join("")
       : `<div class="empty">아직 등록한 상품이 없습니다.</div>`;
 
     c.innerHTML = `
       <div class="card">
-        <h2 class="sec">${edit ? "✏️ 상품 수정" : "＋ 상품 등록"}</h2>
+        <h2 class="sec">${edit ? "상품 수정" : "상품 등록"}</h2>
         <form id="f">
           <div class="field"><label>상품명 *</label><input name="title" type="text" placeholder="예: 스판 골프 팬츠" /></div>
           <div class="row-2">
@@ -172,7 +172,7 @@
           <div class="field">
             <label>상세 내용 — 이미지 + 설명을 순서대로 쌓습니다</label>
             <div id="blk-list" class="blk-list"></div>
-            <button type="button" class="btn-ghost" id="blk-add">＋ 블록 추가</button>
+            <button type="button" class="btn-ghost" id="blk-add">블록 추가</button>
           </div>
 
           <div class="field">
@@ -231,7 +231,7 @@
       try {
         if (edit) await jform("/api/admin/products/" + edit.id, fd, "PATCH");
         else await jform("/api/admin/products", fd);
-        toast(edit ? "수정되었습니다 ✅" : "등록되었습니다 ✅");
+        toast(edit ? "수정되었습니다" : "등록되었습니다");
         state.editing = null; loadProducts();
       } catch (e2) {
         fe.textContent = e2.message;
@@ -255,7 +255,7 @@
             <div class="blk-tools">
               <button type="button" class="icon-btn" data-blk="up" ${i === 0 ? "disabled" : ""}>↑</button>
               <button type="button" class="icon-btn" data-blk="down" ${i === state.blocks.length - 1 ? "disabled" : ""}>↓</button>
-              <button type="button" class="icon-btn" data-blk="del">🗑️</button>
+              <button type="button" class="icon-btn" data-blk="del" title="삭제">×</button>
             </div>
           </div>
           <div class="blk-drop${b.image ? " has" : ""}" data-blk="drop">
@@ -265,7 +265,7 @@
           </div>
           <textarea data-blk="text" placeholder="이 이미지에 대한 설명">${esc(b.text || "")}</textarea>
         </div>`).join("")
-        || `<div class="blk-empty">＋ 블록 추가를 눌러 이미지와 설명을 쌓으세요.</div>`;
+        || `<div class="blk-empty">블록 추가를 눌러 이미지와 설명을 쌓으세요.</div>`;
       wire();
     }
 
@@ -320,11 +320,11 @@
             <span class="q-tag${q.status === "done" ? " done" : ""}">${q.status === "done" ? "처리됨" : "새 문의"}</span>
             <span class="q-when">${when(q.created_at)}</span>
           </div>
-          <div class="q-contact">📞 ${esc(q.contact)}${q.product_title ? ` · <span style="color:var(--gold)">${esc(q.product_title)}</span>` : ""}</div>
+          <div class="q-contact">${esc(q.contact)}${q.product_title ? ` · <span style="color:var(--gold)">${esc(q.product_title)}</span>` : ""}</div>
           ${q.message ? `<div class="q-msg">${esc(q.message)}</div>` : ""}
           <div class="q-tools">
             <button class="btn-ghost" data-done="${q.id}" data-to="${q.status === "done" ? "new" : "done"}">
-              ${q.status === "done" ? "↩︎ 새 문의로" : "✓ 처리 완료"}
+              ${q.status === "done" ? "새 문의로" : "처리 완료"}
             </button>
             <button class="btn-ghost" data-qdel="${q.id}">삭제</button>
           </div>
@@ -365,7 +365,7 @@
   function renderBadge() {
     const btn = root.querySelector('.a-nav button[data-tab="inquiries"]');
     if (!btn) return;
-    btn.innerHTML = `💬 문의함${state.newCount ? `<span class="badge">${state.newCount}</span>` : ""}`;
+    btn.innerHTML = `문의함${state.newCount ? `<span class="badge">${state.newCount}</span>` : ""}`;
   }
 
   /* ---------- 설정 ---------- */
@@ -377,7 +377,7 @@
 
     c.innerHTML = `
       <div class="card">
-        <h2 class="sec">⚙️ 사이트 설정</h2>
+        <h2 class="sec">사이트 설정</h2>
         <form id="sf">
           <div class="field"><label>사이트 이름</label><input name="title" type="text" value="${esc(s.title)}" /></div>
           <div class="field">
@@ -399,7 +399,7 @@
         await jsend("/api/admin/settings", "PATCH", {
           title: fd.get("title"), kakao: fd.get("kakao"),
         });
-        toast("저장되었습니다 ✅");
+        toast("저장되었습니다");
       } catch (err) { se.textContent = err.message; }
     };
   }
@@ -408,7 +408,7 @@
   function renderPassword() {
     document.getElementById("main").innerHTML = `
       <div class="card">
-        <h2 class="sec">🔑 비밀번호 변경</h2>
+        <h2 class="sec">비밀번호 변경</h2>
         <form id="pf">
           <div class="field"><label>현재 비밀번호</label><input name="current" type="password" autocomplete="current-password" /></div>
           <div class="field"><label>새 비밀번호 (8자 이상)</label><input name="next" type="password" autocomplete="new-password" /></div>
@@ -427,7 +427,7 @@
       if (next !== String(fd.get("confirm") || "")) { pe.textContent = "새 비밀번호가 서로 다릅니다."; return; }
       try {
         await jsend("/api/auth/password", "PATCH", { current: fd.get("current"), next });
-        toast("변경되었습니다 ✅");
+        toast("변경되었습니다");
         e.target.reset();
       } catch (err) { pe.textContent = err.message; }
     };

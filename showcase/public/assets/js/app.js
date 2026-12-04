@@ -23,8 +23,8 @@
   function imgOr(url, alt) {
     return url && String(url).trim()
       ? `<img src="${esc(url)}" alt="${esc(alt || "")}" loading="lazy" decoding="async"
-           onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'🛍️'}))" />`
-      : `<div class="ph">🛍️</div>`;
+           onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))" />`
+      : `<div class="ph"></div>`;
   }
   function toast(msg) {
     let t = document.getElementById("toast");
@@ -109,7 +109,7 @@
         <button class="item" onclick="location.hash='#/p/${p.id}'">
           ${imgOr(p.thumb || p.image, p.title)}
           <div class="body">
-            ${p.pinned ? `<div class="pin">📌 고정</div>` : ""}
+            ${p.pinned ? `<div class="pin">고정</div>` : ""}
             ${p.brand ? `<div class="brand">${esc(p.brand)}</div>` : ""}
             <div class="name">${esc(p.title)}</div>
             ${p.summary ? `<div class="sum">${esc(p.summary)}</div>` : ""}
@@ -164,7 +164,7 @@
         </section>` : ""}
 
         <section class="section p-ask">
-          <h2>💬 이 상품 문의하기</h2>
+          <h2>이 상품 문의하기</h2>
           <div class="card" id="ask-card">
             <form id="ask-form">
               <div class="field">
@@ -185,7 +185,7 @@
           </div>
         </section>
 
-        <div class="book-bar">${kakaoBtn("💬 카톡으로 바로 문의")}</div>
+        <div class="book-bar">${kakaoBtn("카카오톡으로 문의하기")}</div>
         <div class="footer">© ${esc(state.meta.title)}</div>
       </div>`;
 
@@ -212,7 +212,7 @@
           body: JSON.stringify(body),
         });
         document.getElementById("ask-card").innerHTML =
-          `<div class="ok">문의가 접수되었습니다 ✅<br/><span style="color:var(--muted);font-weight:400;font-size:13.5px">확인 후 남겨주신 연락처로 답변 드리겠습니다.</span></div>`;
+          `<div class="ok">문의가 접수되었습니다<br/><span style="color:var(--muted);font-weight:400;font-size:13.5px">확인 후 남겨주신 연락처로 답변 드리겠습니다.</span></div>`;
       } catch (e2) {
         err.textContent = e2.message;
         btn.disabled = false; btn.textContent = "문의 남기기";

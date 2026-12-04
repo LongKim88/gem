@@ -85,13 +85,17 @@ function setSetting(key, value) {
 function seedIfEmpty() {
   const { n } = db.prepare("SELECT COUNT(*) AS n FROM users").get();
   if (n > 0) return false;
+  /* 저장소가 공개라 고정 비밀번호를 쓰면 배포 즉시 남이 로그인할 수 있다.
+     ADMIN_PASSWORD 를 주면 그 값, 없으면 매번 다른 임시값을 만들어 로그에만 찍는다. */
+  const pw = process.env.ADMIN_PASSWORD
+    || require("node:crypto").randomBytes(9).toString("base64url");
   db.prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)").run(
     "admin",
-    bcrypt.hashSync("showcase1234", 10)
+    bcrypt.hashSync(pw, 10)
   );
   setSetting("kakao", "");
   setSetting("site_title", "베플리카 쇼케이스");
-  console.log("👤 관리자 계정 생성 — admin / showcase1234 (반드시 변경하세요)");
+  console.log(`관리자 계정 생성 — admin / ${pw} (로그인 후 바로 변경하세요)`);
   return true;
 }
 

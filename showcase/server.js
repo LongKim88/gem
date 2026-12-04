@@ -106,7 +106,8 @@ function lockedMs(key) {
 }
 
 /* ---------- 공개 API ---------- */
-app.get("/api/meta", (req, res) => {
+// /api/categories 는 기존 사이트가 쓰던 헬스체크 경로 — 배포 설정을 안 고쳐도 통과하도록 같이 받는다
+app.get(["/api/meta", "/api/categories"], (req, res) => {
   res.json({
     tags: TAGS,
     kakao: getSetting("kakao", ""),
@@ -353,6 +354,6 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`\n  🛍  쇼케이스  http://localhost:${PORT}`);
-  console.log(`  🔑 관리자    http://localhost:${PORT}/admin\n`);
+  console.log(`\n  쇼케이스  http://localhost:${PORT}`);
+  console.log(`  관리자    http://localhost:${PORT}/admin\n`);
 });

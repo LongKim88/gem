@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node server.js",
+    "start": "node showcase/server.js",
+    "beplica": "node server.js",
     "seed": "node db.js --seed",
     "locks": "node scripts/locks.js",
     "showcase": "node showcase/server.js"

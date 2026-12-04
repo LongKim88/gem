@@ -1,5 +1,9 @@
-# Render Blueprint — 베플리카 배포 설정
+# Render Blueprint — 배포 설정
 # Render 대시보드에서 이 저장소를 연결하면 아래 설정대로 자동 생성됩니다.
+#
+# [현재 올라가는 사이트] 쇼케이스 (showcase/)
+# 기존 베플리카 판매 사이트는 코드도 데이터(jem.db)도 그대로 남아 있고, 잠시 꺼둔 상태입니다.
+# 되돌리려면 package.json 의 "start" 를 "node server.js" 로 바꾸고 push 하면 됩니다.
 services:
   - type: web
     name: beplica
@@ -7,8 +11,8 @@ services:
     plan: starter            # 항상 켜짐 + 영구 디스크 사용 가능 (유료, 약 $7/월)
     region: singapore        # 한국에서 가장 가까운 리전
     buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /api/categories
+    startCommand: npm start  # 어떤 사이트가 뜨는지는 package.json 의 "start" 가 정합니다
+    healthCheckPath: /api/meta
     autoDeploy: true         # main 브랜치에 push하면 자동 재배포
     envVars:
       - key: NODE_VERSION
@@ -17,7 +21,9 @@ services:
         value: /var/data     # 아래 영구 디스크 경로 (DB·업로드 저장)
       - key: SESSION_SECRET
         generateValue: true  # Render가 안전한 랜덤 값 자동 생성
+      - key: ADMIN_PASSWORD
+        sync: false          # 관리자 첫 비밀번호 — Render 대시보드에서 직접 입력
     disk:
       name: beplica-data
-      mountPath: /var/data   # SQLite(jem.db) + 업로드 이미지가 여기 저장되어 재배포에도 유지됨
+      mountPath: /var/data   # jem.db · showcase.db · 업로드 이미지가 함께 보관됩니다
       sizeGB: 1
