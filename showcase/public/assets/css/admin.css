@@ -116,3 +116,9 @@
   border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.6;
 }
 .note { color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+
+/* 카테고리 목록의 이름 입력칸 */
+.p-item .cat-name {
+  flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font-size: 14.5px;
+}

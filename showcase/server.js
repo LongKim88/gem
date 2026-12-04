@@ -13,7 +13,7 @@ const multer = require("multer");
 const bcrypt = require("bcryptjs");
 const sharp = require("sharp");
 
-const { db, TAGS, seedIfEmpty, getSetting, setSetting } = require("./db");
+const { db, TAGS, seedIfEmpty, getSetting, setSetting, listCategories } = require("./db");
 seedIfEmpty();
 
 const app = express();
@@ -110,6 +110,7 @@ function lockedMs(key) {
 app.get(["/api/meta", "/api/categories"], (req, res) => {
   res.json({
     tags: TAGS,
+    categories: getSetting("show_categories") === "1" ? listCategories() : [],
     kakao: getSetting("kakao", ""),
     title: getSetting("site_title", "쇼케이스"),
   });
@@ -122,11 +123,14 @@ app.get("/api/feed", (req, res) => {
   const where = ["active=1"];
   const args = [];
   if (tag && TAGS.some((t) => t.id === tag)) { where.push("tag=?"); args.push(tag); }
+  // 카테고리 필터는 설정이 켜져 있을 때만 받는다 (꺼둔 분류로 주소를 찔러보는 것 차단)
+  const cat = Number(req.query.cat);
+  if (cat && getSetting("show_categories") === "1") { where.push("category_id=?"); args.push(cat); }
   if (req.query.cursor) { where.push("id < ?"); args.push(Number(req.query.cursor)); }
 
   const rows = db
     .prepare(
-      `SELECT id, title, brand, price, summary, tag, thumb, image, pinned, created_at
+      `SELECT id, title, brand, price, summary, tag, category_id, thumb, image, pinned, created_at
        FROM products WHERE ${where.join(" AND ")}
        ORDER BY pinned DESC, id DESC LIMIT ?`
     )
@@ -243,12 +247,16 @@ function readProductBody(req) {
   if (!title) throw new Error("상품명을 입력하세요.");
   const tag = String((req.body || {}).tag || "").trim();
   if (tag && !TAGS.some((t) => t.id === tag)) throw new Error("분류 값이 올바르지 않습니다.");
+  const categoryId = Number((req.body || {}).categoryId) || null;
+  if (categoryId && !db.prepare("SELECT 1 FROM categories WHERE id=?").get(categoryId))
+    throw new Error("없는 카테고리입니다.");
   return {
     title,
     brand: String((req.body || {}).brand || "").trim() || null,
     price: String((req.body || {}).price || "").trim() || null,
     summary: String((req.body || {}).summary || "").trim() || null,
     tag: tag || null,
+    categoryId,
     pinned: (req.body || {}).pinned === "1" ? 1 : 0,
     detail: parseDetail((req.body || {}).detail),
   };
@@ -274,10 +282,10 @@ app.post("/api/admin/products", requireAuth, upload.single("cover"), async (req,
   }
   const info = db
     .prepare(
-      `INSERT INTO products (title, brand, price, summary, tag, image, thumb, detail, pinned)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO products (title, brand, price, summary, tag, category_id, image, thumb, detail, pinned)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(b.title, b.brand, b.price, b.summary, b.tag, image, thumb, b.detail, b.pinned);
+    .run(b.title, b.brand, b.price, b.summary, b.tag, b.categoryId, image, thumb, b.detail, b.pinned);
   res.status(201).json({ product: db.prepare("SELECT * FROM products WHERE id=?").get(Number(info.lastInsertRowid)) });
 });
 
@@ -294,9 +302,9 @@ app.patch("/api/admin/products/:id", requireAuth, upload.single("cover"), async 
     } catch (e) { return res.status(400).json({ error: "이미지 처리 중 오류: " + e.message }); }
   }
   db.prepare(
-    `UPDATE products SET title=?, brand=?, price=?, summary=?, tag=?, image=?, thumb=?, detail=?, pinned=?
+    `UPDATE products SET title=?, brand=?, price=?, summary=?, tag=?, category_id=?, image=?, thumb=?, detail=?, pinned=?
      WHERE id=?`
-  ).run(b.title, b.brand, b.price, b.summary, b.tag, image, thumb, b.detail, b.pinned, p.id);
+  ).run(b.title, b.brand, b.price, b.summary, b.tag, b.categoryId, image, thumb, b.detail, b.pinned, p.id);
   res.json({ product: db.prepare("SELECT * FROM products WHERE id=?").get(p.id) });
 });
 
@@ -327,11 +335,70 @@ app.delete("/api/admin/inquiries/:id", requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- 카테고리 (관리자 전용) ---------- */
+function readCategoryName(req) {
+  const name = String((req.body || {}).name || "").trim();
+  if (!name) throw new Error("카테고리 이름을 입력하세요.");
+  if (name.length > 30) throw new Error("카테고리 이름이 너무 깁니다.");
+  return name;
+}
+
+app.get("/api/admin/categories", requireAuth, (req, res) => {
+  // 분류별 상품 수를 같이 준다 — 지우기 전에 몇 개가 딸려 있는지 보이게
+  res.json({
+    categories: db
+      .prepare(
+        `SELECT c.id, c.name, COUNT(p.id) AS count
+         FROM categories c
+         LEFT JOIN products p ON p.category_id = c.id AND p.active = 1
+         GROUP BY c.id ORDER BY c.id`
+      )
+      .all(),
+  });
+});
+
+app.post("/api/admin/categories", requireAuth, (req, res) => {
+  let name;
+  try { name = readCategoryName(req); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try {
+    const info = db.prepare("INSERT INTO categories (name) VALUES (?)").run(name);
+    res.status(201).json({ id: Number(info.lastInsertRowid), name });
+  } catch (e) {
+    res.status(400).json({ error: "이미 같은 이름의 카테고리가 있습니다." });
+  }
+});
+
+app.patch("/api/admin/categories/:id", requireAuth, (req, res) => {
+  let name;
+  try { name = readCategoryName(req); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try {
+    const { changes } = db.prepare("UPDATE categories SET name=? WHERE id=?").run(name, req.params.id);
+    if (!changes) return res.status(404).json({ error: "없는 카테고리입니다." });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: "이미 같은 이름의 카테고리가 있습니다." });
+  }
+});
+
+app.delete("/api/admin/categories/:id", requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  // 상품은 지우지 않는다. 카테고리만 떼어낸다.
+  const { changes: freed } = db.prepare("UPDATE products SET category_id=NULL WHERE category_id=?").run(id);
+  const { changes } = db.prepare("DELETE FROM categories WHERE id=?").run(id);
+  if (!changes) return res.status(404).json({ error: "없는 카테고리입니다." });
+  res.json({ ok: true, freed });
+});
+
 app.get("/api/admin/settings", requireAuth, (req, res) => {
-  res.json({ kakao: getSetting("kakao", ""), title: getSetting("site_title", "쇼케이스") });
+  res.json({
+    kakao: getSetting("kakao", ""),
+    title: getSetting("site_title", "쇼케이스"),
+    showCategories: getSetting("show_categories") === "1",
+  });
 });
 app.patch("/api/admin/settings", requireAuth, (req, res) => {
-  const { kakao, title } = req.body || {};
+  const { kakao, title, showCategories } = req.body || {};
+  if (showCategories !== undefined) setSetting("show_categories", showCategories ? "1" : "");
   if (kakao !== undefined) {
     const v = String(kakao).trim();
     if (v && !/^https?:\/\//.test(v))

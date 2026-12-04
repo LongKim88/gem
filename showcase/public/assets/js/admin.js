@@ -1,6 +1,6 @@
 /* =========================================================================
    쇼케이스 — 관리자
-   탭 4종: 상품 · 문의함 · 설정 · 비밀번호
+   탭 5종: 상품 · 카테고리 · 문의함 · 설정 · 비밀번호
    ========================================================================= */
 (function () {
   "use strict";
@@ -8,7 +8,7 @@
   const root = document.getElementById("admin");
   const state = {
     me: null, tab: "products",
-    tags: [], products: [], inquiries: [], newCount: 0,
+    tags: [], cats: [], products: [], inquiries: [], newCount: 0,
     editing: null, blocks: [],
     qFilter: "new",
   };
@@ -94,6 +94,7 @@
   /* ---------- 셸 ---------- */
   const TABS = [
     { id: "products", label: "상품" },
+    { id: "categories", label: "카테고리" },
     { id: "inquiries", label: "문의함" },
     { id: "settings", label: "설정" },
     { id: "password", label: "비밀번호" },
@@ -124,6 +125,7 @@
     });
 
     if (state.tab === "products") loadProducts();
+    else if (state.tab === "categories") loadCategories();
     else if (state.tab === "inquiries") loadInquiries();
     else if (state.tab === "settings") loadSettings();
     else renderPassword();
@@ -133,7 +135,10 @@
   async function loadProducts() {
     const c = document.getElementById("main");
     let d;
-    try { d = await jget("/api/admin/products"); }
+    try {
+      const [pd, cd] = await Promise.all([jget("/api/admin/products"), jget("/api/admin/categories")]);
+      d = pd; state.cats = cd.categories;
+    }
     catch (e) { c.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
     state.products = d.products;
     const edit = state.products.find((x) => x.id === state.editing) || null;
@@ -145,7 +150,7 @@
           <div class="p-thumb">${imgOr(p.thumb || p.image, p.title)}</div>
           <div class="p-main">
             <div class="t">${esc(p.title)}</div>
-            <div class="m">${[p.pinned ? "고정" : "", tagName(p.tag), p.brand, when(p.created_at)].filter(Boolean).map(esc).join(" · ")}</div>
+            <div class="m">${[p.pinned ? "고정" : "", tagName(p.tag), catName(p.category_id), p.brand, when(p.created_at)].filter(Boolean).map(esc).join(" · ")}</div>
           </div>
           <div class="p-price">${esc(p.price || "문의")}</div>
           <button class="btn-ghost" data-edit="${p.id}">수정</button>
@@ -165,6 +170,14 @@
               </select>
             </div>
             <div class="field"><label>브랜드</label><input name="brand" type="text" placeholder="예: PXG" /></div>
+          </div>
+          <div class="field">
+            <label>카테고리</label>
+            <select name="categoryId">
+              <option value="">선택 안 함</option>
+              ${state.cats.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}
+            </select>
+            <div class="note" style="margin-top:6px">카테고리 탭에서 직접 만들고 고칠 수 있습니다. 지금은 고객 화면에 안 보이고, 설정에서 켜면 그때 분류별로 보입니다.</div>
           </div>
           <div class="field"><label>가격</label><input name="price" type="text" placeholder="예: 162,000원 / 문의" /></div>
           <div class="field"><label>한 줄 설명 (카드에 표시)</label><input name="summary" type="text" placeholder="예: 냉감 · 4color" /></div>
@@ -197,6 +210,7 @@
     if (edit) {
       form.title.value = edit.title || "";
       form.tag.value = edit.tag || "";
+      form.categoryId.value = edit.category_id || "";
       form.brand.value = edit.brand || "";
       form.price.value = edit.price || "";
       form.summary.value = edit.summary || "";
@@ -240,6 +254,82 @@
     };
   }
   function tagName(id) { const t = state.tags.find((x) => x.id === id); return t ? t.name : ""; }
+  function catName(id) { const c = state.cats.find((x) => x.id === id); return c ? c.name : ""; }
+
+  /* ---------- 카테고리 ---------- */
+  async function loadCategories() {
+    const c = document.getElementById("main");
+    let d;
+    try { d = await jget("/api/admin/categories"); }
+    catch (e) { c.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
+    state.cats = d.categories;
+
+    const rows = state.cats.length
+      ? state.cats.map((x) => `
+        <div class="p-item">
+          <input class="cat-name" data-id="${x.id}" type="text" value="${esc(x.name)}" />
+          <div class="p-main"><div class="m">상품 ${x.count}개</div></div>
+          <button class="btn-ghost" data-save="${x.id}">이름 저장</button>
+          <button class="btn-ghost" data-cdel="${x.id}">삭제</button>
+        </div>`).join("")
+      : `<div class="empty">아직 만든 카테고리가 없습니다.</div>`;
+
+    c.innerHTML = `
+      <div class="card">
+        <h2 class="sec">카테고리 추가</h2>
+        <form id="cf">
+          <div class="field"><input name="name" type="text" placeholder="예: 골프 클럽 / 가방 / 아우터" /></div>
+          <button class="btn" type="submit">추가</button>
+          <div class="err" id="ce"></div>
+        </form>
+        <div class="note" style="margin-top:12px">
+          상품을 올릴 때 여기서 만든 카테고리를 고르게 됩니다.
+          고객 화면에는 설정 탭에서 켜기 전까지 보이지 않습니다.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="sec">만든 카테고리 (${state.cats.length})</h2>
+        ${rows}
+      </div>`;
+
+    document.getElementById("cf").onsubmit = async (e) => {
+      e.preventDefault();
+      const ce = document.getElementById("ce");
+      ce.textContent = "";
+      const name = String(new FormData(e.target).get("name") || "").trim();
+      if (!name) { ce.textContent = "카테고리 이름을 입력하세요."; return; }
+      try {
+        await jsend("/api/admin/categories", "POST", { name });
+        toast("추가되었습니다"); loadCategories();
+      } catch (err) { ce.textContent = err.message; }
+    };
+
+    c.querySelectorAll("[data-save]").forEach((b) => {
+      b.onclick = async () => {
+        const id = b.getAttribute("data-save");
+        const input = c.querySelector(`.cat-name[data-id="${id}"]`);
+        try {
+          await jsend("/api/admin/categories/" + id, "PATCH", { name: input.value.trim() });
+          toast("이름을 바꿨습니다"); loadCategories();
+        } catch (err) { toast(err.message, true); }
+      };
+    });
+
+    c.querySelectorAll("[data-cdel]").forEach((b) => {
+      b.onclick = async () => {
+        const x = state.cats.find((v) => String(v.id) === b.getAttribute("data-cdel"));
+        const warn = x && x.count
+          ? `"${x.name}" 을 지울까요?\n상품 ${x.count}개는 그대로 남고 카테고리만 비워집니다.`
+          : `"${x ? x.name : ""}" 을 지울까요?`;
+        if (!confirm(warn)) return;
+        try {
+          await jsend("/api/admin/categories/" + b.getAttribute("data-cdel"), "DELETE");
+          toast("삭제되었습니다"); loadCategories();
+        } catch (err) { toast(err.message, true); }
+      };
+    });
+  }
 
   /* ---------- 상세 블록 에디터 ---------- */
   function mountBlocks(edit) {
@@ -385,6 +475,10 @@
             <input name="kakao" type="text" value="${esc(s.kakao)}" placeholder="https://open.kakao.com/o/..." />
             <div class="note" style="margin-top:6px">비워두면 상품 페이지의 카톡 버튼이 안내 문구만 띄웁니다. 문의 폼은 그대로 동작합니다.</div>
           </div>
+          <div class="field">
+            <label class="check"><input type="checkbox" name="showCategories" ${s.showCategories ? "checked" : ""} /> 고객 화면에 카테고리 보이기</label>
+            <div class="note" style="margin-top:6px">켜면 피드 위에 카테고리 버튼이 생기고 분류별로 걸러 볼 수 있습니다. 상품이 적을 때는 꺼두는 편이 보기 좋습니다.</div>
+          </div>
           <button class="btn" type="submit">저장</button>
           <div class="err" id="se"></div>
         </form>
@@ -398,6 +492,7 @@
       try {
         await jsend("/api/admin/settings", "PATCH", {
           title: fd.get("title"), kakao: fd.get("kakao"),
+          showCategories: fd.get("showCategories") === "on",
         });
         toast("저장되었습니다");
       } catch (err) { se.textContent = err.message; }

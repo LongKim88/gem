@@ -59,6 +59,14 @@ function init() {
       created_at  TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    /* 카테고리 — 관리자가 직접 만들고 고친다.
+       고객 화면에는 설정(show_categories)을 켜야 보인다. */
+    CREATE TABLE IF NOT EXISTS categories (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      name       TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS settings (
       key   TEXT PRIMARY KEY,
       value TEXT
@@ -67,8 +75,18 @@ function init() {
     CREATE INDEX IF NOT EXISTS idx_products_feed ON products(active, pinned, id);
     CREATE INDEX IF NOT EXISTS idx_inquiries_new ON inquiries(status, id);
   `);
+  /* 이미 돌고 있는 DB 에 컬럼을 더한다. 두 번 실행해도 안전하게 먼저 확인한다. */
+  const cols = db.prepare("PRAGMA table_info(products)").all().map((c) => c.name);
+  if (!cols.includes("category_id"))
+    db.exec("ALTER TABLE products ADD COLUMN category_id INTEGER");
+  // 인덱스는 컬럼이 생긴 뒤에 만든다
+  db.exec("CREATE INDEX IF NOT EXISTS idx_products_cat ON products(category_id);");
 }
 init();
+
+/* ---------- 카테고리 ---------- */
+const listCategories = () =>
+  db.prepare("SELECT id, name FROM categories ORDER BY id").all();
 
 /* ---------- 설정 (카톡 링크 등) ---------- */
 function getSetting(key, fallback = "") {
@@ -99,6 +117,6 @@ function seedIfEmpty() {
   return true;
 }
 
-module.exports = { db, TAGS, seedIfEmpty, getSetting, setSetting };
+module.exports = { db, TAGS, seedIfEmpty, getSetting, setSetting, listCategories };
 
 if (require.main === module) seedIfEmpty();

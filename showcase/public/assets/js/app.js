@@ -6,7 +6,7 @@
   "use strict";
 
   const app = document.getElementById("app");
-  const state = { meta: null, tag: "", items: [], cursor: null, loading: false };
+  const state = { meta: null, tag: "", cat: "", items: [], cursor: null, loading: false };
 
   /* ---------- 유틸 ---------- */
   function esc(s) {
@@ -62,11 +62,13 @@
             <p>새로 들어온 상품을 먼저 보여드립니다.</p>
           </header>
           <div class="chips" id="chips"></div>
+          <div class="chips" id="cats"></div>
           <div class="feed" id="feed"></div>
           <div id="more-wrap"></div>
           <div class="footer">문의는 상품을 눌러 남겨주세요.</div>
         </div>`;
       drawChips();
+      drawCats();
     }
     await loadMore();
   }
@@ -85,11 +87,31 @@
     });
   }
 
+  /* 카테고리 줄 — 관리자가 설정에서 켠 경우에만 서버가 목록을 내려준다 */
+  function drawCats() {
+    const box = document.getElementById("cats");
+    if (!box) return;
+    const cats = state.meta.categories || [];
+    if (!cats.length) { box.style.display = "none"; return; }
+    box.style.display = "";
+    box.innerHTML = [{ id: "", name: "전체" }].concat(cats)
+      .map((c) => `<button class="chip${String(c.id) === String(state.cat) ? " on" : ""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`)
+      .join("");
+    box.querySelectorAll("[data-cat]").forEach((b) => {
+      b.onclick = () => {
+        state.cat = b.getAttribute("data-cat");
+        state.items = []; state.cursor = null;
+        renderFeed(true);
+      };
+    });
+  }
+
   async function loadMore() {
     if (state.loading) return;
     state.loading = true;
     const q = new URLSearchParams();
     if (state.tag) q.set("tag", state.tag);
+    if (state.cat) q.set("cat", state.cat);
     if (state.cursor) q.set("cursor", state.cursor);
     let d;
     try { d = await api("/api/feed?" + q); }
