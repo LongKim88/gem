@@ -22,6 +22,7 @@ db.exec("PRAGMA foreign_keys = ON;");
 const TAGS = [
   { id: "golf", name: "골프" },
   { id: "luxury", name: "명품" },
+  { id: "apparel", name: "의류" },
 ];
 
 function init() {

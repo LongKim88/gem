@@ -132,6 +132,12 @@
   }
 
   /* ---------- 상품 ---------- */
+  /* 이미 등록된 브랜드를 목록으로 — 고르거나, 새 이름을 그냥 쳐도 된다 (datalist) */
+  function brandOptions() {
+    const names = [...new Set(state.products.map((p) => p.brand).filter(Boolean))].sort();
+    return names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+  }
+
   async function loadProducts() {
     const c = document.getElementById("main");
     let d;
@@ -169,7 +175,10 @@
                 ${state.tags.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}
               </select>
             </div>
-            <div class="field"><label>브랜드</label><input name="brand" type="text" placeholder="예: PXG" /></div>
+            <div class="field"><label>브랜드</label>
+              <input name="brand" type="text" list="brands" placeholder="예: PXG" autocomplete="off" />
+              <datalist id="brands">${brandOptions()}</datalist>
+            </div>
           </div>
           <div class="field">
             <label>카테고리</label>
