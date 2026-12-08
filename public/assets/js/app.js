@@ -92,30 +92,32 @@
   }
 
   /* ---------- 화면 2: 카테고리(샵 목록) ---------- */
-  async function renderCategory(catId, subcat, brand) {
+  async function renderCategory(catId, p1, p2) {
     await ensureCats();
     if (!catMap[catId]) return renderHome();
-    return renderDirectCategory(catMap[catId], subcat, brand);
+    return renderDirectCategory(catMap[catId], p1, p2);
   }
 
-  /* ---------- 화면 2-B: 직판 2단계 — 하위 카테고리 타일(홈과 동일한 형태) ---------- */
-  function renderSubcatGrid(cat) {
-    const buttons = (cat.subcats || []).map((s) => {
-      const bg = s.image ? ` style="background-image:url('${esc(s.image)}')"` : "";
-      const hasImg = s.image ? " has-img" : "";
+  /* ---------- 하위 카테고리 타일(홈과 동일한 형태) ---------- */
+  function renderSubcatGrid(cat, subs, brand) {
+    const base = "#/cat/" + esc(cat.id) + (brand ? "/" + esc(brand) : "");
+    const brandName = ((cat.brands || []).find((b) => b.id === brand) || {}).name || "";
+    const buttons = subs.map((s2) => {
+      const bg = s2.image ? ` style="background-image:url('${esc(s2.image)}')"` : "";
       return `
-      <button class="cat-btn sub-tile${hasImg}"${bg} onclick="location.hash='#/cat/${esc(cat.id)}/${esc(s.id)}'">
+      <button class="cat-btn sub-tile${s2.image ? " has-img" : ""}"${bg} onclick="location.hash='${base}/${esc(s2.id)}'">
         <span class="cat-overlay"></span>
         <span class="cat-text">
-          <span class="sub-tile-name">${esc(s.name)}</span>
+          <span class="sub-tile-name">${esc(s2.name)}</span>
         </span>
       </button>`;
     }).join("");
 
     app.innerHTML = `
       <div class="view">
-        ${topbar(cat.name, "직영 스토어", "#/")}
-        <div class="grid">${buttons}</div>
+        ${topbar(brandName || cat.name, brandName ? cat.name : "직영 스토어", brand ? "#/cat/" + cat.id : "#/")}
+        ${buttons ? `<div class="grid">${buttons}</div>`
+                  : `<div class="empty" style="padding:40px 20px">상품이 준비 중입니다.</div>`}
         <div class="footer">© 베플리카</div>
       </div>`;
     window.scrollTo(0, 0);
@@ -186,11 +188,10 @@
     window.scrollTo(0, 0);
   }
 
-  /* ---------- 화면 2-C: 직판 3단계 — 브랜드 타일 ---------- */
-  function renderBrandGrid(cat, subcat) {
-    const sub = (cat.subcats || []).find((s) => s.id === subcat) || {};
+  /* ---------- 브랜드 타일 — 대분류 다음 단계 ---------- */
+  function renderBrandGrid(cat) {
     const buttons = (cat.brands || []).map((b) => `
-      <button class="cat-btn brand-tile${b.logo ? " has-btn" : ""}" onclick="location.hash='#/cat/${esc(cat.id)}/${esc(subcat)}/${esc(b.id)}'" aria-label="${esc(b.name)}">
+      <button class="cat-btn brand-tile${b.logo ? " has-btn" : ""}" onclick="location.hash='#/cat/${esc(cat.id)}/${esc(b.id)}'" aria-label="${esc(b.name)}">
         <span class="cat-text">
           ${b.logo
             ? `<img class="brand-logo" src="${esc(b.logo)}" alt="${esc(b.name)}" loading="lazy" decoding="async"
@@ -201,47 +202,54 @@
 
     app.innerHTML = `
       <div class="view">
-        ${topbar(sub.name || cat.name, cat.name, "#/cat/" + cat.id)}
+        ${topbar(cat.name, "브랜드 선택", "#/")}
         <div class="grid">${buttons}</div>
         <div class="footer">© 베플리카</div>
       </div>`;
     window.scrollTo(0, 0);
   }
 
-  /* ---------- 화면 2-D: 직판 4단계 — 상품 목록(+상단 브랜드 이동 칩) ---------- */
-  async function renderDirectCategory(cat, subcat, brand) {
-    const subs = cat.subcats || [];
+  /* ---------- 상품 목록 — 대분류 › 브랜드 › 하위분류 ---------- */
+  async function renderDirectCategory(cat, p1, p2) {
     const brands = cat.brands || [];
-    // 2단계: 하위 카테고리 미선택 → 하위 카테고리 타일
-    if (subs.length && !subs.some((s) => s.id === subcat)) return renderSubcatGrid(cat);
-    // 상담형 카테고리(구매대행): 상품 목록 대신 상담 페이지
-    if (cat.consult) return renderConsult(cat, subcat);
-    // 3단계: 브랜드가 있는 카테고리인데 브랜드 미선택 → 브랜드 타일
-    if (brands.length && !brands.some((b) => b.id === brand)) return renderBrandGrid(cat, subcat);
-    const selected = subcat;
-    const selBrand = (brand && brands.some((b) => b.id === brand)) ? brand : "";
+    const useBrand = brands.length > 0 && !cat.consult;
+    const brand = useBrand ? p1 : "";
+    const subcat = useBrand ? p2 : p1;
+
+    // 1단계: 브랜드 선택
+    if (useBrand && !brands.some((b) => b.id === brand)) return renderBrandGrid(cat);
+    // 구매대행: 하위분류 타일 → 상담 페이지
+    if (cat.consult) {
+      const subs = cat.subcats || [];
+      if (subs.length && !subs.some((x) => x.id === subcat)) return renderSubcatGrid(cat, subs, "");
+      return renderConsult(cat, subcat);
+    }
+
     loading();
     let data;
     try { data = await api("/api/direct/" + encodeURIComponent(cat.id) + "/products"); }
     catch (e) { data = { products: [], store: null }; }
-    let items = (data.products || []).filter((p) => p.subcat === selected);
-    if (selBrand) items = items.filter((p) => p.brand === selBrand);
+    const mine = (data.products || []).filter((p) => !useBrand || p.brand === brand);
+    // 2단계: 이 브랜드에 실제 상품이 있는 하위분류만 보여준다 (빈 칸 없음)
+    const subs = (cat.subcats || []).filter((x) => mine.some((p) => p.subcat === x.id));
+    if (!subs.some((x) => x.id === subcat)) return renderSubcatGrid(cat, subs, brand);
+
+    const items = mine.filter((p) => p.subcat === subcat);
     const store = data.store || {};
     const kakao = real(store.kakao);
     const phone = real(store.phone);
     const icon = catIcon(cat.id);
-    const selName = (subs.find((s) => s.id === selected) || {}).name || "";
+    const subName = (subs.find((x) => x.id === subcat) || {}).name || "";
+    const brandName = (id) => (brands.find((b) => b.id === id) || {}).name || "";
 
     // 상단 브랜드 이동 칩 — 다른 메이커로 바로 이동
-    const brandNav = brands.length
+    const brandNav = useBrand
       ? `<div class="brandnav">
            ${brands.map((b) =>
-             `<button class="brand-chip ${b.id === selBrand ? "on" : ""}" onclick="location.hash='#/cat/${esc(cat.id)}/${esc(selected)}/${esc(b.id)}'">${esc(b.name)}</button>`
+             `<button class="brand-chip ${b.id === brand ? "on" : ""}" onclick="location.hash='#/cat/${esc(cat.id)}/${esc(b.id)}/${esc(subcat)}'">${esc(b.name)}</button>`
            ).join("")}
          </div>`
       : "";
-
-    const brandName = (id) => (brands.find((b) => b.id === id) || {}).name || "";
 
     const grid = items.length
       ? `<div class="prod-grid">${items.map((p) => `
@@ -266,13 +274,13 @@
     app.innerHTML = `
       <div class="view detail">
         ${topbar(
-          selBrand ? brandName(selBrand) : (selName || cat.name),
-          selBrand ? cat.name + " · " + selName : cat.name,
-          brands.length ? "#/cat/" + cat.id + "/" + selected : (subs.length ? "#/cat/" + cat.id : "#/")
+          subName || cat.name,
+          [cat.name, brandName(brand)].filter(Boolean).join(" · "),
+          "#/cat/" + cat.id + (brand ? "/" + brand : "")
         )}
         ${brandNav}
         <section class="section">
-          <h2>${esc(selBrand ? brandName(selBrand) : selName)} <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
+          <h2>${esc(subName)} <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
           ${grid}
         </section>
         <div class="footer">© 베플리카 · 직영 판매 상품</div>
@@ -302,7 +310,7 @@
     try { blocks = p.detail ? JSON.parse(p.detail) : []; } catch (e) {}
     // 뒤로: 온 경로가 있으면 그 목록으로, 없으면 홈
     const back = p.category
-      ? "#/cat/" + p.category + (p.subcat ? "/" + p.subcat + (p.brand ? "/" + p.brand : "") : "")
+      ? "#/cat/" + p.category + (p.brand ? "/" + p.brand : "") + (p.subcat ? "/" + p.subcat : "")
       : "#/";
 
     app.innerHTML = `

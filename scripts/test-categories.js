@@ -28,6 +28,8 @@ async function call(method, url, body) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
+const getJson = (u) => call("GET", u).then((r) => r.body);
+
 (async () => {
   for (let i = 0; i < 50; i++) {
     try { await fetch(BASE + "/api/categories"); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); }
@@ -60,6 +62,19 @@ async function call(method, url, body) {
 
   // 5. 빈 대분류는 못 지우는 게 아니라 지워진다 (상품이 없으므로)
   assert.equal((await call("PUT", "/api/admin/categories", { categories: got.categories })).status, 200);
+
+  // 6. 상품 등록 때 하위분류를 새로 만들고, 같은 이름은 다시 쓴다
+  const mk = (subcat, brand) =>
+    call("POST", "/api/my/products", { title: "검사상품", category: "golf", brand, subcat });
+  assert.equal((await mk("용품", "")).status, 400, "브랜드가 있는 카테고리면 브랜드는 필수");
+  const p1 = await mk("용품", "pxg");
+  assert.equal(p1.status, 201);
+  const golf = () => (getJson("/api/categories")).then((l) => l.find((c) => c.id === "golf"));
+  const subs1 = (await golf()).subcats;
+  assert.ok(subs1.some((x) => x.name === "용품"), "새 하위분류가 만들어져야 한다");
+  const p2 = await mk("용품", "malbon");
+  assert.equal(p2.body.product.subcat, p1.body.product.subcat, "같은 이름이면 같은 하위분류");
+  assert.equal((await golf()).subcats.length, subs1.length, "중복으로 늘어나면 안 된다");
 
   console.log("카테고리 검사 통과");
 })()

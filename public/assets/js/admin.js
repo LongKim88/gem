@@ -73,11 +73,13 @@
   }
 
   /* ---------- 부트 ---------- */
+  async function refreshCats() {
+    state.cats = await jget("/api/categories");
+    state.catMap = {};
+    state.cats.forEach((c) => (state.catMap[c.id] = c));
+  }
   async function boot() {
-    try {
-      state.cats = await jget("/api/categories");
-      state.cats.forEach((c) => (state.catMap[c.id] = c));
-    } catch (e) {}
+    try { await refreshCats(); } catch (e) {}
     try { state.me = await jget("/api/auth/me"); } catch (e) { state.me = null; }
     render();
   }
@@ -209,7 +211,7 @@
 
     const list = products.length
       ? products.map((p) => {
-        const place = [catName(p.category), optName(p.category, "subcats", p.subcat), optName(p.category, "brands", p.brand)]
+        const place = [catName(p.category), optName(p.category, "brands", p.brand), optName(p.category, "subcats", p.subcat)]
           .filter(Boolean).join(" › ");
         return `
         <div class="p-item">
@@ -230,7 +232,7 @@
       <div class="limit-note">여기 올린 상품이 <b>고객 화면에 바로 노출</b>됩니다. (현재 ${count}개)</div>
     </div>`;
 
-    // 상품이 걸릴 위치(카테고리 › 하위분류 › 브랜드)
+    // 상품이 걸릴 위치(카테고리 › 브랜드 › 하위분류) — 고객 화면도 이 순서로 보입니다
     const placeFields = `<div class="row-2">
           <div class="field">
             <label>카테고리 *</label>
@@ -239,13 +241,14 @@
             </select>
           </div>
           <div class="field">
-            <label>하위분류 *</label>
-            <select name="subcat" id="up-sub"></select>
+            <label>브랜드 *</label>
+            <select name="brand" id="up-brand"></select>
           </div>
         </div>
         <div class="field">
-          <label>브랜드 (선택)</label>
-          <select name="brand" id="up-brand"></select>
+          <label>하위분류 * — 고르거나, 새 이름을 그대로 입력하면 새로 만들어집니다</label>
+          <input name="subcat" type="text" list="subs" placeholder="예: 의류, 용품, 신발" autocomplete="off" />
+          <datalist id="subs"></datalist>
         </div>`;
 
     c.innerHTML = `
@@ -287,15 +290,16 @@
         ${list}
       </div>`;
 
-    // 카테고리를 고르면 그에 속한 하위분류·브랜드만 남긴다
+    // 카테고리를 고르면 그에 속한 브랜드·하위분류만 남긴다
     const catSel = document.getElementById("up-cat");
     function fillPlace() {
       const cat = state.catMap[catSel.value] || {};
-      document.getElementById("up-sub").innerHTML =
-        (cat.subcats || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+      const brands = cat.brands || [];
       document.getElementById("up-brand").innerHTML =
-        `<option value="">선택 안 함</option>` +
-        (cat.brands || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+        (brands.length ? "" : `<option value="">선택 안 함</option>`) +
+        brands.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+      document.getElementById("subs").innerHTML =
+        (cat.subcats || []).map((x) => `<option value="${esc(x.name)}"></option>`).join("");
     }
     if (catSel) { fillPlace(); catSel.onchange = fillPlace; }
 
@@ -308,8 +312,8 @@
       form.price.value = edit.price || "";
       form.description.value = edit.description || "";
       if (catSel && edit.category) { catSel.value = edit.category; fillPlace(); }
-      if (form.subcat) form.subcat.value = edit.subcat || "";
       if (form.brand) form.brand.value = edit.brand || "";
+      if (form.subcat) form.subcat.value = optName(edit.category, "subcats", edit.subcat);
       document.getElementById("up-cancel").onclick = () => { state.editing = null; loadProducts(); };
       form.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -340,7 +344,7 @@
         const fd = new FormData(form);
         if (!String(fd.get("title") || "").trim()) { errEl.textContent = "상품명을 입력하세요."; return; }
         if (!String(fd.get("subcat") || "").trim()) {
-          errEl.textContent = "카테고리와 하위분류를 선택하세요."; return;
+          errEl.textContent = "하위분류를 고르거나 새로 입력하세요."; return;
         }
         fd.set("detail", JSON.stringify(state.blocks));
         const btn = form.querySelector('button[type="submit"]');
@@ -350,6 +354,7 @@
           else await jform("/api/my/products", fd);
           toast(edit ? "수정되었습니다 ✅" : "상품이 등록되었습니다 ✅");
           state.editing = null;
+          try { await refreshCats(); } catch (e3) {}   // 새로 만든 하위분류를 목록에 반영
           loadProducts();
         } catch (e2) {
           errEl.textContent = e2.message;

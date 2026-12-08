@@ -140,11 +140,25 @@ function productPlace(req) {
   if (req.shop.role !== "official") return { category: null, subcat: null, brand: null };
   const cat = catalogCat(String(req.body.category || "").trim());
   if (!cat) throw new Error("카테고리를 선택하세요.");
-  const subcat = String(req.body.subcat || "").trim();
-  if (!(cat.subcats || []).some((x) => x.id === subcat)) throw new Error("하위분류를 선택하세요.");
   const brand = String(req.body.brand || "").trim();
   if (brand && !(cat.brands || []).some((x) => x.id === brand)) throw new Error("브랜드 값이 올바르지 않습니다.");
+  if (!brand && (cat.brands || []).length) throw new Error("브랜드를 선택하세요.");
+  const subcat = subcatId(cat, String(req.body.subcat || "").trim());
   return { category: cat.id, subcat, brand: brand || null };
+}
+/* 하위분류(의류·용품…)는 상품 등록 화면에서 바로 만든다 —
+   이미 있는 이름이면 그걸 쓰고, 처음 보는 이름이면 카테고리에 추가한다. */
+function subcatId(cat, raw) {
+  if (!raw) throw new Error("하위분류를 입력하세요.");
+  const subs = cat.subcats || [];
+  const hit = subs.find((x) => x.id === raw || x.name.toLowerCase() === raw.toLowerCase());
+  if (hit) return hit.id;
+  if (raw.length > 20) throw new Error("하위분류 이름은 20자까지입니다.");
+  if (subs.length >= 30) throw new Error("하위분류가 30개를 넘었습니다. 카테고리 탭에서 정리해주세요.");
+  const id = "s" + Date.now().toString(36);
+  setCategories(getCategories().map((c) =>
+    c.id === cat.id ? Object.assign({}, c, { subcats: subs.concat([{ id, name: raw }]) }) : c));
+  return id;
 }
 /* 상세 블록 [{image,text}] — 폼에서 JSON 문자열로 온다. 빈 블록은 버림. */
 function parseDetail(raw) {
