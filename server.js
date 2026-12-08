@@ -183,7 +183,8 @@ function catalogCat(catId) {
 /* =======================================================================
    공개(소비자) API
    ======================================================================= */
-app.get("/api/categories", (req, res) => res.json(CATEGORIES));
+/* /api/meta 는 쇼케이스가 쓰던 헬스체크 경로 — 배포 설정을 안 고쳐도 통과하도록 같이 받는다 */
+app.get(["/api/categories", "/api/meta"], (req, res) => res.json(CATEGORIES));
 
 // 가게 목록 (?category=women)
 app.get("/api/shops", (req, res) => {

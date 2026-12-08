@@ -1,9 +1,9 @@
 # Render Blueprint — 배포 설정
 # Render 대시보드에서 이 저장소를 연결하면 아래 설정대로 자동 생성됩니다.
 #
-# [현재 올라가는 사이트] 쇼케이스 (showcase/)
-# 기존 베플리카 판매 사이트는 코드도 데이터(jem.db)도 그대로 남아 있고, 잠시 꺼둔 상태입니다.
-# 되돌리려면 package.json 의 "start" 를 "node server.js" 로 바꾸고 push 하면 됩니다.
+# [현재 올라가는 사이트] 베플리카 판매 사이트 (server.js)
+# 쇼케이스(showcase/)는 코드도 데이터(showcase.db)도 그대로 남아 있고, 꺼둔 상태입니다.
+# 쇼케이스로 바꾸려면 package.json 의 "start" 를 "node showcase/server.js" 로 바꾸고 push 합니다.
 services:
   - type: web
     name: beplica
