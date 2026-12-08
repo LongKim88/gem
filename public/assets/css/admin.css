@@ -338,3 +338,11 @@
   border: 1px solid var(--line); border-radius: 10px;
   font: inherit; font-size: 13.5px; line-height: 1.6;
 }
+
+/* 카테고리 관리 — 이름 입력 한 줄 + 오른쪽 버튼 */
+.cat-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.cat-row input { flex: 1; min-width: 0; margin: 0; }
+.cat-row button { flex: 0 0 auto; width: auto; margin: 0; }
+.cat-count { color: var(--muted, #888); font-size: 12.5px; white-space: nowrap; }
+.cat-pic { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; }
+.cat-pic-btn { flex: 0 0 auto; cursor: pointer; }

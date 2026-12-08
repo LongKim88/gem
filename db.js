@@ -19,8 +19,9 @@ const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA journal_mode = WAL;");
 db.exec("PRAGMA foreign_keys = ON;");
 
-/* 카테고리 (공개 사이트 + 관리자 공통) */
-const CATEGORIES = [
+/* 카테고리 기본값 — 최초 1회만 DB(settings)로 복사된다.
+   그 뒤로는 관리자 화면 '카테고리' 탭에서 고치며, 이 배열은 쓰이지 않는다. */
+const DEFAULT_CATEGORIES = [
   // 전면 직판(우리 직영) 모델: 5개 카테고리 모두 mode 'direct' (업체 리스트 없이 하위분류 → 상품 직접 노출)
   // 골프는 3단계: 대분류(골프) → 하위 카테고리(의류/가방/신발/소품) → 브랜드
   { id: "golf", name: "골프", icon: "🏌️", image: "assets/img/cat-golf.webp", mode: "direct",
@@ -143,57 +144,19 @@ function init() {
     );
   `);
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT
+    );
+  `);
+
   // 기존 DB 대상 마이그레이션: 없으면 컬럼 추가 (있으면 무시)
   try { db.exec("ALTER TABLE products ADD COLUMN thumb TEXT"); } catch (e) {}
   try { db.exec("ALTER TABLE products ADD COLUMN category TEXT"); } catch (e) {}
   try { db.exec("ALTER TABLE products ADD COLUMN subcat TEXT"); } catch (e) {} // 직판 하위 카테고리
   try { db.exec("ALTER TABLE products ADD COLUMN brand TEXT"); } catch (e) {}  // 브랜드(3단계)
   try { db.exec("ALTER TABLE products ADD COLUMN detail TEXT"); } catch (e) {} // 상세 블록 JSON [{image,text}]
-
-  // 카테고리 개편(5분류 → 3분류) 이전 상품을 새 구조로 이관.
-  // 현재 CATEGORIES 에 없는 카테고리의 상품만 대상 — 럭셔리 목록에 있으면 이동, 아니면 숨김(active=0).
-  try {
-    const validIds = new Set(CATEGORIES.map((c) => c.id));
-    const LUX_SUB = {
-      "캐시미어 코트": "wear", "울 블레이저": "wear", "캐시미어 혼방 코트": "wear",
-      "레더 토트백": "bag", "미니 크로스백": "bag",
-      "페니 로퍼": "shoes", "더비 슈즈": "shoes", "화이트 스니커즈": "shoes", "청키 스니커즈": "shoes",
-      "실버 체인 목걸이": "acc", "골드 브레이슬릿": "acc", "실버 미니 목걸이": "acc",
-    };
-    const stale = db
-      .prepare("SELECT id, title, category FROM products WHERE active=1 AND category IS NOT NULL")
-      .all()
-      .filter((p) => !validIds.has(p.category));
-    if (stale.length) {
-      const move = db.prepare("UPDATE products SET category='luxury', subcat=? WHERE id=?");
-      const hide = db.prepare("UPDATE products SET active=0 WHERE id=?");
-      let moved = 0, hidden = 0;
-      for (const p of stale) {
-        const sub = LUX_SUB[p.title];
-        if (sub) { move.run(sub, p.id); moved++; } else { hide.run(p.id); hidden++; }
-      }
-      console.log(`♻️  옛 카테고리 상품 정리 — 럭셔리로 이동 ${moved}건, 숨김 ${hidden}건`);
-    }
-  } catch (e) {}
-
-  // 럭셔리 브랜드 도입 전에 등록된 상품에 브랜드 채우기 (비어있는 것만)
-  try {
-    const fix = [
-      ["캐시미어 코트", "burberry"], ["울 블레이저", "saintlaurent"], ["캐시미어 혼방 코트", "moncler"],
-      ["레더 토트백", "louisvuitton"], ["미니 크로스백", "chanel"],
-      ["페니 로퍼", "gucci"], ["더비 슈즈", "prada"], ["화이트 스니커즈", "balenciaga"], ["청키 스니커즈", "celine"],
-      ["실버 체인 목걸이", "dior"], ["골드 브레이슬릿", "celine"], ["실버 미니 목걸이", "saintlaurent"],
-    ];
-    const up = db.prepare("UPDATE products SET brand=? WHERE category='luxury' AND title=? AND (brand IS NULL OR brand='')");
-    for (const [t, b] of fix) up.run(b, t);
-  } catch (e) {}
-
-  // 문구 정리: 주문구매 → 구매대행 (이미 반영됐으면 아무 일도 없음)
-  try {
-    db.exec("UPDATE products SET price='구매대행 문의' WHERE category='order' AND price='주문 문의'");
-    db.exec("UPDATE products SET description='사이즈 지정 가능' WHERE category='order' AND description IN ('사이즈 맞춤 주문','사이즈 주문')");
-    db.exec("UPDATE products SET description='컬러 선택 가능' WHERE category='order' AND description='컬러 선택 주문'");
-  } catch (e) {}
 
   db.exec(`CREATE INDEX IF NOT EXISTS idx_products_shop ON products(shop_id);`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_shop_id);`);
@@ -329,28 +292,27 @@ function seedIfEmpty() {
   return true;
 }
 
-/* ---------- 카테고리 개편 시 자동 정리 ----------
-   상품의 카테고리가 '전부' 현재 CATEGORIES 에 없는 옛 값일 때만 초기화 후 재시드한다.
-   → 현재 카테고리에 속한 상품이 하나라도 있으면(=실데이터 존재) 절대 건드리지 않음. */
-function reseedIfStale() {
-  const valid = new Set(CATEGORIES.map((c) => c.id));
-  const cats = db
-    .prepare("SELECT DISTINCT category AS c FROM products WHERE active=1 AND category IS NOT NULL")
-    .all()
-    .map((r) => r.c);
-  if (!cats.length) return false;
-  if (cats.some((c) => valid.has(c))) return false; // 유효 데이터 있음 → 유지
-  db.exec("DELETE FROM orders;");
-  db.exec("DELETE FROM products;");
-  db.exec("DELETE FROM shops;");
-  const did = seedIfEmpty();
-  if (did) console.log("♻️  카테고리 개편 감지 — 옛 데모 데이터를 새 구조로 재시드했습니다.");
-  return did;
-}
-
 init();
 
-module.exports = { db, CATEGORIES, FREE_PRODUCT_LIMIT, seedIfEmpty, reseedIfStale };
+/* ---------- 카테고리 읽기/쓰기 (settings 에 JSON 한 줄) ---------- */
+let catCache = null;
+function getCategories() {
+  if (catCache) return catCache;
+  const r = db.prepare("SELECT value FROM settings WHERE key='categories'").get();
+  if (r) {
+    try { catCache = JSON.parse(r.value); return catCache; } catch (e) {}
+  }
+  setCategories(DEFAULT_CATEGORIES);
+  return catCache;
+}
+function setCategories(list) {
+  db.prepare(
+    "INSERT INTO settings (key, value) VALUES ('categories', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+  ).run(JSON.stringify(list));
+  catCache = list;
+}
+
+module.exports = { db, getCategories, setCategories, FREE_PRODUCT_LIMIT, seedIfEmpty };
 
 /* 직접 실행 시 시드 (npm run seed) */
 if (require.main === module) {

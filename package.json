@@ -12,6 +12,7 @@
     "showcase:app": "node showcase/server.js",
     "seed": "node db.js --seed",
     "locks": "node scripts/locks.js",
+    "test:cats": "node scripts/test-categories.js",
     "showcase": "node showcase/server.js",
     "showcase:pw": "node showcase/reset-pw.js"
   },

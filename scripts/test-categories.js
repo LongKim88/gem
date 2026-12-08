@@ -1,0 +1,67 @@
+/* 카테고리 편집 기능 자가검사 — node scripts/test-categories.js
+   임시 폴더에 새 DB를 만들어 서버를 띄우고, 중요한 약속 4가지만 확인한다. */
+"use strict";
+
+const assert = require("node:assert");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "jem-test-"));
+const PORT = 4e3 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const srv = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
+  env: { ...process.env, DATA_DIR, PORT: String(PORT) },
+  stdio: "ignore",
+});
+
+let cookie = "";
+async function call(method, url, body) {
+  const r = await fetch(BASE + url, {
+    method,
+    headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const set = r.headers.get("set-cookie");
+  if (set) cookie = set.split(";")[0];
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+
+(async () => {
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(BASE + "/api/categories"); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); }
+  }
+
+  // 1. 로그인 안 하면 못 고친다
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: [] })).status, 401);
+
+  await call("POST", "/api/auth/login", { username: "store", password: "store1234" });
+  const { body: got } = await call("GET", "/api/admin/categories");
+  assert.ok(got.categories.length >= 3, "기본 카테고리가 있어야 한다");
+
+  // 2. 상품이 걸린 대분류는 못 지운다
+  const minusGolf = got.categories.filter((c) => c.id !== "golf");
+  const del = await call("PUT", "/api/admin/categories", { categories: minusGolf });
+  assert.equal(del.status, 400);
+  assert.match(del.body.error, /상품 \d+개/);
+
+  // 3. 추가한 대분류가 고객 화면 API에도 바로 나온다
+  const added = got.categories.concat([{ id: "testcat", name: "테스트", subcats: [{ id: "t1", name: "하위" }], brands: [] }]);
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: added })).status, 200);
+  const pub = (await call("GET", "/api/categories")).body;
+  assert.ok(pub.some((c) => c.id === "testcat"), "고객 API에 반영돼야 한다");
+
+  // 4. 위험한 이미지 주소는 막는다
+  const bad = await call("PUT", "/api/admin/categories", {
+    categories: [{ id: "x", name: "X", image: "javascript:alert(1)" }],
+  });
+  assert.equal(bad.status, 400);
+
+  // 5. 빈 대분류는 못 지우는 게 아니라 지워진다 (상품이 없으므로)
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: got.categories })).status, 200);
+
+  console.log("카테고리 검사 통과");
+})()
+  .catch((e) => { console.error("실패:", e.message); process.exitCode = 1; })
+  .finally(() => { srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); });

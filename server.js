@@ -15,10 +15,9 @@ const sharp = require("sharp");
 const path = require("path");
 const fs = require("fs");
 
-const { db, CATEGORIES, FREE_PRODUCT_LIMIT, seedIfEmpty, reseedIfStale } = require("./db");
+const { db, getCategories, setCategories, FREE_PRODUCT_LIMIT, seedIfEmpty } = require("./db");
 
 seedIfEmpty();   // 비어있으면 샘플 시드
-reseedIfStale(); // 카테고리 개편으로 옛 데모 데이터만 남았으면 새 구조로 재시드
 
 const app = express();
 const PORT = process.env.PORT || 4600;
@@ -176,7 +175,7 @@ function parseDetail(raw) {
 }
 /* 상품을 걸 수 있는 카테고리인지 (직판 + 상담 전용 제외) */
 function catalogCat(catId) {
-  const c = CATEGORIES.find((x) => x.id === catId);
+  const c = getCategories().find((x) => x.id === catId);
   return c && c.mode === "direct" && !c.consult ? c : null;
 }
 
@@ -184,7 +183,7 @@ function catalogCat(catId) {
    공개(소비자) API
    ======================================================================= */
 /* /api/meta 는 쇼케이스가 쓰던 헬스체크 경로 — 배포 설정을 안 고쳐도 통과하도록 같이 받는다 */
-app.get(["/api/categories", "/api/meta"], (req, res) => res.json(CATEGORIES));
+app.get(["/api/categories", "/api/meta"], (req, res) => res.json(getCategories()));
 
 // 가게 목록 (?category=women)
 app.get("/api/shops", (req, res) => {
@@ -215,7 +214,7 @@ app.get("/api/shops/:id", (req, res) => {
 // 직판(우리샵) 카테고리 상품 — role 'official' 상점의 상품을 하위카테고리(subcat)와 함께 반환
 // (업체가 아니라 우리가 직접 파는 형태. 소비자 shop 목록/피드엔 안 나옴)
 app.get("/api/direct/:catId/products", (req, res) => {
-  const cat = CATEGORIES.find((c) => c.id === req.params.catId);
+  const cat = getCategories().find((c) => c.id === req.params.catId);
   if (!cat || cat.mode !== "direct")
     return res.status(404).json({ error: "직판 카테고리가 아닙니다." });
   const rows = db
@@ -625,7 +624,7 @@ app.post("/api/admin/products", requirePlatform, upload.single("image"), async (
   const { title, description, price, category } = req.body || {};
   if (!title || !String(title).trim())
     return res.status(400).json({ error: "상품명을 입력하세요." });
-  if (!category || !CATEGORIES.some((c) => c.id === category))
+  if (!category || !getCategories().some((c) => c.id === category))
     return res.status(400).json({ error: "카테고리를 선택하세요." });
   let image = req.body.imageUrl || null;
   let thumb = null;
@@ -668,6 +667,117 @@ app.get("/api/admin/supply-orders", requirePlatform, (req, res) => {
     )
     .all(req.shop.id);
   res.json(rows);
+});
+
+/* =======================================================================
+   카테고리 관리 — 본사(platform)·직영(official) 계정이 직접 고친다.
+   목록은 settings 테이블에 JSON 한 줄로 저장된다 (db.js).
+   ======================================================================= */
+function requireOwner(req, res, next) {
+  requireAuth(req, res, () => {
+    if (req.shop.role !== "platform" && req.shop.role !== "official")
+      return res.status(403).json({ error: "본사 또는 직영 계정만 사용할 수 있습니다.", code: "ROLE" });
+    next();
+  });
+}
+
+/* 이미지 주소는 사이트 안 경로나 http(s) 만 (javascript: 등 차단) */
+function catImage(v) {
+  const u = String(v == null ? "" : v).trim();
+  if (!u) return null;
+  if (!/^(assets\/|\/assets\/|\/uploads\/|https?:\/\/)/.test(u))
+    throw new Error("이미지 주소가 올바르지 않습니다.");
+  return u;
+}
+/* 하위분류·브랜드 공통 정리 (imgKey: 'image' | 'logo') */
+function catOptions(raw, label, imgKey) {
+  const list = Array.isArray(raw) ? raw : [];
+  if (list.length > 60) throw new Error(label + "은(는) 60개까지입니다.");
+  const seen = new Set();
+  return list.map((o) => {
+    const id = String((o && o.id) || "").trim();
+    const name = String((o && o.name) || "").trim();
+    if (!/^[a-z0-9_-]{1,32}$/.test(id)) throw new Error(label + " 값이 올바르지 않습니다.");
+    if (!name) throw new Error(label + " 이름을 입력하세요.");
+    if (seen.has(id)) throw new Error(label + " 가 중복됐습니다: " + name);
+    seen.add(id);
+    const out = { id, name };
+    const img = catImage(o && o[imgKey]);
+    if (img) out[imgKey] = img;
+    return out;
+  });
+}
+function cleanCategories(raw) {
+  if (!Array.isArray(raw) || !raw.length) throw new Error("카테고리가 비어 있습니다.");
+  if (raw.length > 20) throw new Error("대분류는 20개까지입니다.");
+  const seen = new Set();
+  return raw.map((c) => {
+    const id = String((c && c.id) || "").trim();
+    const name = String((c && c.name) || "").trim();
+    if (!/^[a-z0-9_-]{1,32}$/.test(id)) throw new Error("대분류 값이 올바르지 않습니다.");
+    if (!name) throw new Error("대분류 이름을 입력하세요.");
+    if (seen.has(id)) throw new Error("대분류가 중복됐습니다: " + name);
+    seen.add(id);
+    const out = {
+      id, name, mode: "direct",
+      icon: String((c && c.icon) || "").trim() || null,
+      subcats: catOptions(c && c.subcats, "하위분류", "image"),
+      brands: catOptions(c && c.brands, "브랜드", "logo"),
+    };
+    const img = catImage(c && c.image);
+    if (img) out.image = img;
+    if (c && c.consult) out.consult = true;
+    return out;
+  });
+}
+/* 상품이 걸려 있는 칸은 못 지운다 — 지우면 그 상품이 고객 화면에서 사라지기 때문 */
+function countProducts(where, args) {
+  return db.prepare(`SELECT COUNT(*) AS n FROM products WHERE active=1 AND ${where}`).get(...args).n;
+}
+function blockIfUsed(oldList, next) {
+  const byId = new Map(next.map((c) => [c.id, c]));
+  for (const old of oldList) {
+    const now = byId.get(old.id);
+    if (!now) {
+      const n = countProducts("category=?", [old.id]);
+      if (n) throw new Error(`'${old.name}' 에 상품 ${n}개가 있어 지울 수 없습니다. 상품을 먼저 옮기거나 지워주세요.`);
+      continue;
+    }
+    for (const sub of old.subcats || [])
+      if (!(now.subcats || []).some((x) => x.id === sub.id)) {
+        const n = countProducts("category=? AND subcat=?", [old.id, sub.id]);
+        if (n) throw new Error(`'${old.name} > ${sub.name}' 에 상품 ${n}개가 있어 지울 수 없습니다.`);
+      }
+    for (const br of old.brands || [])
+      if (!(now.brands || []).some((x) => x.id === br.id)) {
+        const n = countProducts("category=? AND brand=?", [old.id, br.id]);
+        if (n) throw new Error(`'${old.name} > ${br.name}' 에 상품 ${n}개가 있어 지울 수 없습니다.`);
+      }
+  }
+}
+
+app.get("/api/admin/categories", requireOwner, (req, res) => {
+  const counts = {};
+  for (const r of db
+    .prepare("SELECT category AS c, subcat AS s, brand AS b, COUNT(*) AS n FROM products WHERE active=1 AND category IS NOT NULL GROUP BY c, s, b")
+    .all()) {
+    const k = counts[r.c] || (counts[r.c] = { total: 0, subcats: {}, brands: {} });
+    k.total += r.n;
+    if (r.s) k.subcats[r.s] = (k.subcats[r.s] || 0) + r.n;
+    if (r.b) k.brands[r.b] = (k.brands[r.b] || 0) + r.n;
+  }
+  res.json({ categories: getCategories(), counts });
+});
+
+app.put("/api/admin/categories", requireOwner, (req, res) => {
+  try {
+    const next = cleanCategories((req.body || {}).categories);
+    blockIfUsed(getCategories(), next);
+    setCategories(next);
+    res.json({ categories: next });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 /* 나이스 URL: /admin → 관리자 페이지 */

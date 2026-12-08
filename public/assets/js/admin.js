@@ -176,6 +176,7 @@
   }
 
   const PW_TAB = { id: "password", icon: "🔑", label: "비밀번호" };
+  const CAT_TAB = { id: "cats", icon: "🗂️", label: "카테고리" };
   const SHOP_TABS = [
     { id: "products", icon: "📦", label: "내 상품" },
     { id: "feed", icon: "🛒", label: "B2B 피드" },
@@ -183,12 +184,19 @@
     { id: "profile", icon: "⚙️", label: "내 정보" },
     PW_TAB,
   ];
+  /* 카테고리 편집은 우리 쪽 계정(직영·본사)만 */
+  function shopTabs() {
+    return state.me.role === "official"
+      ? SHOP_TABS.slice(0, 1).concat(CAT_TAB, SHOP_TABS.slice(1))
+      : SHOP_TABS;
+  }
   const PLAT_TABS = [
     { id: "supply", icon: "📦", label: "공급 상품" },
     { id: "settle", icon: "💰", label: "공급 정산" },
     { id: "shops", icon: "🏪", label: "가게" },
     { id: "orders", icon: "🧾", label: "주문" },
     { id: "issue", icon: "➕", label: "계정발급" },
+    CAT_TAB,
     PW_TAB,
   ];
 
@@ -198,8 +206,9 @@
   }
 
   function renderShop() {
-    shell(`<div class="empty">불러오는 중…</div>`, SHOP_TABS, state.tab);
+    shell(`<div class="empty">불러오는 중…</div>`, shopTabs(), state.tab);
     if (state.tab === "products") loadProducts();
+    else if (state.tab === "cats") loadCategories();
     else if (state.tab === "feed") loadFeed();
     else if (state.tab === "profile") loadProfile();
     else if (state.tab === "password") renderPassword();
@@ -714,6 +723,7 @@
     else if (state.ptab === "settle") loadSettlement();
     else if (state.ptab === "shops") loadPShops();
     else if (state.ptab === "orders") loadPOrders();
+    else if (state.ptab === "cats") loadCategories();
     else if (state.ptab === "password") renderPassword();
     else renderIssue();
   }
@@ -977,6 +987,182 @@
           <div class="o-meta">${esc((o.created_at || "").replace("T", " ").slice(0, 16))}</div>
         </div>`).join("")
       : `<div class="empty">아직 주문이 없습니다.</div>`);
+  }
+
+  /* =====================================================================
+     카테고리 관리 — 대분류 / 하위분류 / 브랜드를 직접 만들고 고친다.
+     이름은 입력 후 '이름 저장', 추가·삭제는 누르는 즉시 저장된다.
+     ===================================================================== */
+  function newCatId() { return "c" + Date.now().toString(36); }
+
+  async function loadCategories() {
+    const c = document.getElementById("a-content");
+    let d;
+    try { d = await jget("/api/admin/categories"); }
+    catch (e) { c.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
+    const tree = d.categories;
+    const counts = d.counts || {};
+
+    /* 저장 후엔 상품 등록 폼이 쓰는 목록도 새로 맞춘다 */
+    async function save() {
+      await jsend("/api/admin/categories", "PUT", { categories: tree });
+      state.cats = tree;
+      state.catMap = {};
+      tree.forEach((x) => (state.catMap[x.id] = x));
+    }
+    async function saveAnd(msg) {
+      try { await save(); toast(msg); }
+      catch (e) { toast(e.message, true); }
+      loadCategories(); // 실패했을 땐 서버 기준으로 되돌린다
+    }
+
+    /* 사진은 직영 계정에서만 올릴 수 있다 (업로드 API가 직영·가게 전용) */
+    const canUpload = state.me.role === "official";
+    const picBtn = (kind, catId, id, url) =>
+      `${url ? `<img class="cat-pic" src="${esc(url)}" alt="" />` : ""}` +
+      (canUpload
+        ? `<label class="btn-ghost cat-pic-btn">${url ? "사진 교체" : "사진"}
+             <input type="file" accept="image/*" hidden data-img="${kind}" data-cat="${esc(catId)}" data-id="${esc(id || "")}" />
+           </label>`
+        : "");
+
+    const optRows = (cat, key, used) => (cat[key] || []).map((o) => {
+      const n = used[o.id] || 0;
+      return `<div class="cat-row">
+        <input data-k="optname" data-cat="${esc(cat.id)}" data-key="${key}" data-id="${esc(o.id)}" value="${esc(o.name)}" />
+        <span class="cat-count">${n ? "상품 " + n : ""}</span>
+        ${picBtn(key, cat.id, o.id, key === "brands" ? o.logo : o.image)}
+        <button class="btn-ghost" data-del="${key}" data-cat="${esc(cat.id)}" data-id="${esc(o.id)}">삭제</button>
+      </div>`;
+    }).join("") || `<div class="hint">아직 없습니다.</div>`;
+
+    c.innerHTML = `
+      <div class="card">
+        <h2 class="sec">대분류 추가</h2>
+        <div class="cat-row">
+          <input id="new-cat" placeholder="예: 슈즈" />
+          <button class="btn-primary" id="add-cat">추가</button>
+        </div>
+        <div class="hint">여기서 만든 이름이 고객 첫 화면의 칸이 됩니다. 사진은 나중에 넣어도 됩니다.</div>
+      </div>
+
+      ${tree.map((cat) => {
+        const used = counts[cat.id] || { total: 0, subcats: {}, brands: {} };
+        return `
+        <div class="card">
+          <div class="sec-row">
+            <h2 class="sec">${esc(cat.name)} ${used.total ? `<span class="badge">상품 ${used.total}</span>` : ""}</h2>
+            <button class="btn-ghost" data-del="cat" data-cat="${esc(cat.id)}">대분류 삭제</button>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>이름</label>
+              <input data-k="name" data-cat="${esc(cat.id)}" value="${esc(cat.name)}" /></div>
+            <div class="field"><label>아이콘 (이모지, 비워도 됨)</label>
+              <input data-k="icon" data-cat="${esc(cat.id)}" value="${esc(cat.icon || "")}" placeholder="예: 👜" /></div>
+          </div>
+          <div class="cat-row">
+            <span class="cat-count">첫 화면 사진</span>
+            ${picBtn("cat", cat.id, "", cat.image)}
+          </div>
+          <label class="hint2"><input type="checkbox" data-k="consult" data-cat="${esc(cat.id)}" ${cat.consult ? "checked" : ""} />
+            상품 대신 상담 화면 연결 (구매대행처럼)</label>
+
+          <h3 class="sec">하위분류</h3>
+          ${optRows(cat, "subcats", used.subcats)}
+          <div class="cat-row">
+            <input data-add="subcats" data-cat="${esc(cat.id)}" placeholder="새 하위분류 이름" />
+            <button class="btn-ghost" data-addbtn="subcats" data-cat="${esc(cat.id)}">추가</button>
+          </div>
+
+          <h3 class="sec">브랜드</h3>
+          ${optRows(cat, "brands", used.brands)}
+          <div class="cat-row">
+            <input data-add="brands" data-cat="${esc(cat.id)}" placeholder="새 브랜드 이름" />
+            <button class="btn-ghost" data-addbtn="brands" data-cat="${esc(cat.id)}">추가</button>
+          </div>
+
+          <button class="btn-primary" data-savecat="${esc(cat.id)}">이름 저장</button>
+        </div>`;
+      }).join("")}`;
+
+    const find = (id) => tree.find((x) => x.id === id);
+
+    /* 이름·아이콘·상담여부는 입력하는 대로 메모리에만 반영 → '이름 저장'에서 한 번에 보낸다 */
+    c.querySelectorAll("[data-k]").forEach((el) => {
+      const cat = find(el.getAttribute("data-cat"));
+      if (!cat) return;
+      const k = el.getAttribute("data-k");
+      if (k === "consult") { el.onchange = () => (cat.consult = el.checked); return; }
+      if (k === "optname") {
+        const list = cat[el.getAttribute("data-key")] || [];
+        const o = list.find((x) => x.id === el.getAttribute("data-id"));
+        el.oninput = () => { if (o) o.name = el.value; };
+        return;
+      }
+      el.oninput = () => (cat[k] = el.value);
+    });
+
+    c.querySelectorAll("[data-savecat]").forEach((b) => {
+      b.onclick = () => saveAnd("저장되었습니다 ✅");
+    });
+
+    document.getElementById("add-cat").onclick = () => {
+      const el = document.getElementById("new-cat");
+      const name = el.value.trim();
+      if (!name) return toast("이름을 입력하세요.", true);
+      tree.push({ id: newCatId(), name, mode: "direct", icon: null, subcats: [], brands: [] });
+      saveAnd("대분류가 추가되었습니다 ✅");
+    };
+
+    c.querySelectorAll("[data-addbtn]").forEach((b) => {
+      b.onclick = () => {
+        const cat = find(b.getAttribute("data-cat"));
+        const key = b.getAttribute("data-addbtn");
+        const el = c.querySelector(`[data-add="${key}"][data-cat="${b.getAttribute("data-cat")}"]`);
+        const name = el.value.trim();
+        if (!name) return toast("이름을 입력하세요.", true);
+        (cat[key] = cat[key] || []).push({ id: newCatId(), name });
+        saveAnd("추가되었습니다 ✅");
+      };
+    });
+
+    c.querySelectorAll("[data-img]").forEach((el) => {
+      el.onchange = async () => {
+        const f = el.files && el.files[0];
+        if (!f) return;
+        const cat = find(el.getAttribute("data-cat"));
+        const kind = el.getAttribute("data-img");
+        try {
+          const fd = new FormData();
+          fd.append("image", f);
+          const r = await jform("/api/my/upload", fd);
+          if (kind === "cat") cat.image = r.image;
+          else {
+            const o = (cat[kind] || []).find((x) => x.id === el.getAttribute("data-id"));
+            if (o) o[kind === "brands" ? "logo" : "image"] = r.image;
+          }
+          saveAnd("사진이 등록되었습니다 ✅");
+        } catch (e) { toast(e.message, true); loadCategories(); }
+      };
+    });
+
+    c.querySelectorAll("[data-del]").forEach((b) => {
+      b.onclick = () => {
+        const kind = b.getAttribute("data-del");
+        const catId = b.getAttribute("data-cat");
+        if (kind === "cat") {
+          if (!confirm("이 대분류를 지울까요? 안에 상품이 있으면 지워지지 않습니다.")) return;
+          const i = tree.findIndex((x) => x.id === catId);
+          if (i >= 0) tree.splice(i, 1);
+        } else {
+          if (!confirm("지울까요? 상품이 걸려 있으면 지워지지 않습니다.")) return;
+          const cat = find(catId);
+          const id = b.getAttribute("data-id");
+          cat[kind] = (cat[kind] || []).filter((x) => x.id !== id);
+        }
+        saveAnd("삭제되었습니다");
+      };
+    });
   }
 
   function renderIssue() {
