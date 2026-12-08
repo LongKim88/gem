@@ -15,7 +15,7 @@ const sharp = require("sharp");
 const path = require("path");
 const fs = require("fs");
 
-const { db, getCategories, setCategories, FREE_PRODUCT_LIMIT, seedIfEmpty } = require("./db");
+const { db, getCategories, setCategories, seedIfEmpty } = require("./db");
 
 seedIfEmpty();   // 비어있으면 샘플 시드
 
@@ -131,19 +131,8 @@ function requireShop(req, res, next) {
     next();
   });
 }
-function requirePlatform(req, res, next) {
-  requireAuth(req, res, () => {
-    if (req.shop.role !== "platform")
-      return res.status(403).json({ error: "플랫폼 관리자만 접근할 수 있습니다.", code: "ROLE" });
-    next();
-  });
-}
 function activeProductCount(shopId) {
   return db.prepare("SELECT COUNT(*) AS n FROM products WHERE shop_id = ? AND active = 1").get(shopId).n;
-}
-/* 업로드 한도 — 직영 스토어는 우리 물건이므로 무제한(null). 입점 가게만 한도 적용. */
-function productLimit(shop) {
-  return shop.role === "official" ? null : shop.product_limit;
 }
 /* 직영 상품이 고객 화면의 어느 칸에 걸릴지 — 잘못된 값이면 throw.
    입점 가게 상품은 가게 카테고리를 그대로 따라가므로 전부 NULL. */
@@ -184,32 +173,6 @@ function catalogCat(catId) {
    ======================================================================= */
 /* /api/meta 는 쇼케이스가 쓰던 헬스체크 경로 — 배포 설정을 안 고쳐도 통과하도록 같이 받는다 */
 app.get(["/api/categories", "/api/meta"], (req, res) => res.json(getCategories()));
-
-// 가게 목록 (?category=women)
-app.get("/api/shops", (req, res) => {
-  const { category } = req.query;
-  let rows;
-  if (category) {
-    rows = db
-      .prepare("SELECT * FROM shops WHERE role='shop' AND active=1 AND category=? ORDER BY id")
-      .all(category);
-  } else {
-    rows = db.prepare("SELECT * FROM shops WHERE role='shop' AND active=1 ORDER BY id").all();
-  }
-  res.json(rows.map(publicShop));
-});
-
-// 가게 상세 + 상품
-app.get("/api/shops/:id", (req, res) => {
-  const s = db
-    .prepare("SELECT * FROM shops WHERE id=? AND role='shop' AND active=1")
-    .get(req.params.id);
-  if (!s) return res.status(404).json({ error: "가게를 찾을 수 없습니다." });
-  const products = db
-    .prepare("SELECT id, title, description, price, image, thumb, kind, created_at FROM products WHERE shop_id=? AND active=1 ORDER BY created_at DESC, id DESC")
-    .all(s.id);
-  res.json({ ...publicShop(s), products });
-});
 
 // 직판(우리샵) 카테고리 상품 — role 'official' 상점의 상품을 하위카테고리(subcat)와 함께 반환
 // (업체가 아니라 우리가 직접 파는 형태. 소비자 shop 목록/피드엔 안 나옴)
@@ -331,13 +294,12 @@ app.get("/api/auth/me", (req, res) => {
 });
 
 /* =======================================================================
-   가게 관리자 — 내 상품
+   관리자 — 내 상품
    ======================================================================= */
 app.get("/api/my/profile", requireShop, (req, res) => {
   res.json({
     ...publicShop(req.shop),
     username: req.shop.username,
-    productLimit: req.shop.product_limit,
     productCount: activeProductCount(req.shop.id),
   });
 });
@@ -382,24 +344,11 @@ app.get("/api/my/products", requireShop, (req, res) => {
   const rows = db
     .prepare("SELECT * FROM products WHERE shop_id=? AND active=1 ORDER BY created_at DESC, id DESC")
     .all(req.shop.id);
-  res.json({
-    products: rows,
-    limit: productLimit(req.shop),
-    count: rows.length,
-  });
+  res.json({ products: rows, count: rows.length });
 });
 
-// 상품 업로드 (이미지 선택) — 입점 가게만 한도 적용, 직영은 무제한
+// 상품 업로드 (이미지 선택)
 app.post("/api/my/products", requireShop, upload.single("image"), async (req, res) => {
-  const limit = productLimit(req.shop);
-  const count = activeProductCount(req.shop.id);
-  if (limit !== null && count >= limit) {
-    return res.status(402).json({
-      error: `무료 업로드 한도(${limit}개)를 초과했습니다. 추가 업로드는 추후 유료 플랜으로 제공될 예정입니다.`,
-      code: "LIMIT",
-      limit,
-    });
-  }
   const { title, description, price } = req.body || {};
   let { kind } = req.body || {};
   if (!title || !String(title).trim())
@@ -432,7 +381,7 @@ app.post("/api/my/products", requireShop, upload.single("image"), async (req, re
     .prepare("INSERT INTO products (shop_id, title, description, price, image, thumb, kind, category, subcat, brand, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(req.shop.id, String(title).trim(), description || null, price || null, image, thumb, kind, category, subcat, brand, detail);
   const product = db.prepare("SELECT * FROM products WHERE id=?").get(Number(info.lastInsertRowid));
-  res.status(201).json({ product, count: count + 1, limit });
+  res.status(201).json({ product, count: activeProductCount(req.shop.id) });
 });
 
 // 상품 수정 — 사진은 새로 올릴 때만 교체, 안 올리면 기존 사진 유지
@@ -476,197 +425,6 @@ app.delete("/api/my/products/:id", requireShop, (req, res) => {
   if (!p) return res.status(404).json({ error: "상품을 찾을 수 없습니다." });
   db.prepare("UPDATE products SET active=0 WHERE id=?").run(p.id);
   res.json({ ok: true, count: activeProductCount(req.shop.id) });
-});
-
-/* =======================================================================
-   B2B 피드 (가게 관리자 전용 · 매일 상품이 올라오는 공용 공간)
-   ======================================================================= */
-app.get("/api/feed", requireAuth, (req, res) => {
-  const { category, kind, today } = req.query;
-  // 가게 상품 + 본사 공급 상품 모두 포함 (소비자 API는 role='shop'만 조회하므로 본사 상품은 소비자에 노출 안 됨)
-  const where = ["p.active=1", "s.active=1", "s.role IN ('shop','platform')"];
-  const params = [];
-  // 카테고리: 상품에 지정된 값(본사 공급) 우선, 없으면 가게 카테고리
-  if (category) { where.push("COALESCE(p.category, s.category)=?"); params.push(category); }
-  if (kind === "new" || kind === "signature") { where.push("p.kind=?"); params.push(kind); }
-  if (today === "1") { where.push("date(p.created_at) = date('now','localtime')"); }
-  const rows = db
-    .prepare(
-      `SELECT p.id, p.title, p.description, p.price, p.image, p.thumb, p.kind, p.created_at,
-              s.id AS shop_id, s.name AS shop_name,
-              COALESCE(p.category, s.category) AS shop_category, s.area AS shop_area,
-              (s.role='platform') AS is_platform
-       FROM products p JOIN shops s ON s.id = p.shop_id
-       WHERE ${where.join(" AND ")}
-       ORDER BY p.created_at DESC, p.id DESC`
-    )
-    .all(...params);
-  res.json(rows);
-});
-
-/* =======================================================================
-   주문 (모든 주문은 플랫폼을 경유 — buyer/seller/platform 이 조회)
-   ======================================================================= */
-app.post("/api/orders", requireShop, (req, res) => {
-  const { product_id, qty, note } = req.body || {};
-  const p = db.prepare("SELECT * FROM products WHERE id=? AND active=1").get(product_id);
-  if (!p) return res.status(404).json({ error: "상품을 찾을 수 없습니다." });
-  if (p.shop_id === req.shop.id)
-    return res.status(400).json({ error: "본인 가게의 상품은 주문할 수 없습니다." });
-  const q = Math.max(1, parseInt(qty, 10) || 1);
-  const info = db
-    .prepare(
-      `INSERT INTO orders (buyer_shop_id, seller_shop_id, product_id, product_title, unit_price, qty, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(req.shop.id, p.shop_id, p.id, p.title, p.price, q, note || null);
-  const order = db.prepare("SELECT * FROM orders WHERE id=?").get(Number(info.lastInsertRowid));
-  res.status(201).json({ order });
-});
-
-// 내가 보낸 주문
-app.get("/api/my/orders/sent", requireShop, (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT o.*, s.name AS seller_name FROM orders o JOIN shops s ON s.id=o.seller_shop_id
-       WHERE o.buyer_shop_id=? ORDER BY o.created_at DESC, o.id DESC`
-    )
-    .all(req.shop.id);
-  res.json(rows);
-});
-
-// 내가 받은 주문 (내 상품에 대한 주문)
-app.get("/api/my/orders/received", requireShop, (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT o.*, b.name AS buyer_name FROM orders o JOIN shops b ON b.id=o.buyer_shop_id
-       WHERE o.seller_shop_id=? ORDER BY o.created_at DESC, o.id DESC`
-    )
-    .all(req.shop.id);
-  res.json(rows);
-});
-
-const ORDER_STATUSES = ["requested", "accepted", "shipped", "done", "canceled"];
-app.patch("/api/orders/:id/status", requireShop, (req, res) => {
-  const { status } = req.body || {};
-  if (!ORDER_STATUSES.includes(status))
-    return res.status(400).json({ error: "잘못된 상태값입니다." });
-  const o = db.prepare("SELECT * FROM orders WHERE id=?").get(req.params.id);
-  if (!o) return res.status(404).json({ error: "주문을 찾을 수 없습니다." });
-  const isSeller = o.seller_shop_id === req.shop.id;
-  const isBuyer = o.buyer_shop_id === req.shop.id;
-  if (!isSeller && !isBuyer)
-    return res.status(403).json({ error: "이 주문을 변경할 권한이 없습니다." });
-  // 구매자는 '요청' 상태에서만 취소 가능. 그 외 상태 변경은 판매자.
-  if (isBuyer && !isSeller && !(status === "canceled" && o.status === "requested"))
-    return res.status(403).json({ error: "구매자는 요청 상태에서만 취소할 수 있습니다." });
-  db.prepare("UPDATE orders SET status=? WHERE id=?").run(status, o.id);
-  res.json({ ok: true, status });
-});
-
-/* =======================================================================
-   플랫폼(본사) — 전체 관리 + 계정 발급
-   ======================================================================= */
-app.get("/api/admin/shops", requirePlatform, (req, res) => {
-  const rows = db.prepare("SELECT * FROM shops WHERE role='shop' ORDER BY id").all();
-  res.json(
-    rows.map((s) => ({
-      ...publicShop(s),
-      username: s.username,
-      active: s.active,
-      productCount: activeProductCount(s.id),
-      productLimit: s.product_limit,
-      createdAt: s.created_at,
-    }))
-  );
-});
-
-app.get("/api/admin/orders", requirePlatform, (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT o.*, b.name AS buyer_name, s.name AS seller_name
-       FROM orders o JOIN shops b ON b.id=o.buyer_shop_id JOIN shops s ON s.id=o.seller_shop_id
-       ORDER BY o.created_at DESC, o.id DESC`
-    )
-    .all();
-  res.json(rows);
-});
-
-// 가게 계정 발급
-app.post("/api/admin/shops", requirePlatform, (req, res) => {
-  const b = req.body || {};
-  if (!b.username || !b.password || !b.name)
-    return res.status(400).json({ error: "아이디·비밀번호·가게명은 필수입니다." });
-  const exists = db.prepare("SELECT 1 FROM shops WHERE username=?").get(String(b.username).trim());
-  if (exists) return res.status(409).json({ error: "이미 존재하는 아이디입니다." });
-  const hash = bcrypt.hashSync(String(b.password), 10);
-  const info = db
-    .prepare(
-      "INSERT INTO shops (username, password_hash, role, name, category, area, tagline, kakao, telegram, phone) VALUES (?, ?, 'shop', ?, ?, ?, ?, ?, ?, ?)"
-    )
-    .run(
-      String(b.username).trim(), hash, b.name, b.category || null, b.area || null,
-      b.tagline || null, b.kakao || null, b.telegram || null, b.phone || null
-    );
-  res.status(201).json({ id: Number(info.lastInsertRowid), username: b.username });
-});
-
-/* 본사 공급 상품 — 가게에게 뿌리는 도매 상품 (10개 한도 없음, 카테고리 지정)
-   → B2B 피드에만 노출, 소비자 사이트에는 안 보임 */
-app.get("/api/admin/products", requirePlatform, (req, res) => {
-  const rows = db
-    .prepare("SELECT * FROM products WHERE shop_id=? AND active=1 ORDER BY created_at DESC, id DESC")
-    .all(req.shop.id);
-  res.json({ products: rows });
-});
-
-app.post("/api/admin/products", requirePlatform, upload.single("image"), async (req, res) => {
-  const { title, description, price, category } = req.body || {};
-  if (!title || !String(title).trim())
-    return res.status(400).json({ error: "상품명을 입력하세요." });
-  if (!category || !getCategories().some((c) => c.id === category))
-    return res.status(400).json({ error: "카테고리를 선택하세요." });
-  let image = req.body.imageUrl || null;
-  let thumb = null;
-  if (req.file) {
-    try {
-      const out = await processImage(req.file.buffer);
-      image = out.image;
-      thumb = out.thumb;
-    } catch (e) {
-      return res.status(400).json({ error: "이미지 처리 중 오류: " + e.message });
-    }
-  }
-  const info = db
-    .prepare("INSERT INTO products (shop_id, title, description, price, image, thumb, category, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 'new')")
-    .run(req.shop.id, String(title).trim(), description || null, price || null, image, thumb, category);
-  const product = db.prepare("SELECT * FROM products WHERE id=?").get(Number(info.lastInsertRowid));
-  res.status(201).json({ product });
-});
-
-app.delete("/api/admin/products/:id", requirePlatform, (req, res) => {
-  const p = db.prepare("SELECT * FROM products WHERE id=? AND shop_id=?").get(req.params.id, req.shop.id);
-  if (!p) return res.status(404).json({ error: "상품을 찾을 수 없습니다." });
-  db.prepare("UPDATE products SET active=0 WHERE id=?").run(p.id);
-  res.json({ ok: true });
-});
-
-/* 공급 상품 주문 현황 (정산/대금청구용) — 본사가 판매자인 주문 = 공급 상품 주문 */
-app.get("/api/admin/supply-orders", requirePlatform, (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT o.id, o.buyer_shop_id, o.product_id, o.product_title, o.unit_price, o.qty,
-              o.note, o.status, o.created_at,
-              b.name AS buyer_name, b.username AS buyer_username, b.category AS buyer_category,
-              p.category AS product_category
-       FROM orders o
-       JOIN shops b ON b.id = o.buyer_shop_id
-       LEFT JOIN products p ON p.id = o.product_id
-       WHERE o.seller_shop_id = ?
-       ORDER BY o.created_at DESC, o.id DESC`
-    )
-    .all(req.shop.id);
-  res.json(rows);
 });
 
 /* =======================================================================

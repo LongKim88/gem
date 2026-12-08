@@ -1,6 +1,6 @@
 /* =========================================================================
    JEM — 데이터베이스 (Node 내장 node:sqlite)
-   - 테이블: shops(계정), products(상품), orders(주문)
+   - 테이블: shops(계정), products(상품), settings(카테고리 등)
    - 최초 실행 시 비어있으면 샘플 데이터 시드
    ========================================================================= */
 "use strict";
@@ -114,21 +114,6 @@ function init() {
     );
   `);
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS orders (
-      id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      buyer_shop_id  INTEGER NOT NULL REFERENCES shops(id),
-      seller_shop_id INTEGER NOT NULL REFERENCES shops(id),
-      product_id     INTEGER REFERENCES products(id) ON DELETE SET NULL,
-      product_title  TEXT NOT NULL,                  -- 주문 시점 스냅샷
-      unit_price     TEXT,                           -- 주문 시점 스냅샷
-      qty            INTEGER NOT NULL DEFAULT 1,
-      note           TEXT,
-      status         TEXT NOT NULL DEFAULT 'requested', -- requested|accepted|shipped|done|canceled
-      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-
   // 로그인 시도 제한 — 메모리가 아닌 DB에 두어 직접 조회·해제할 수 있게 한다.
   //   잠긴 계정 보기: SELECT * FROM login_locks;
   //   특정 계정 풀기: DELETE FROM login_locks WHERE username='store';
@@ -159,8 +144,6 @@ function init() {
   try { db.exec("ALTER TABLE products ADD COLUMN detail TEXT"); } catch (e) {} // 상세 블록 JSON [{image,text}]
 
   db.exec(`CREATE INDEX IF NOT EXISTS idx_products_shop ON products(shop_id);`);
-  db.exec(`CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_shop_id);`);
-  db.exec(`CREATE INDEX IF NOT EXISTS idx_orders_seller ON orders(seller_shop_id);`);
 }
 
 /* ---------- 시드 ---------- */
