@@ -76,6 +76,16 @@ const getJson = (u) => call("GET", u).then((r) => r.body);
   assert.equal(p2.body.product.subcat, p1.body.product.subcat, "같은 이름이면 같은 하위분류");
   assert.equal((await golf()).subcats.length, subs1.length, "중복으로 늘어나면 안 된다");
 
+  // 7. 순서 바꾸기 / 첫 화면에서 숨기기
+  const now = (await getJson("/api/admin/categories")).categories;
+  const swapped = [now[1], Object.assign({}, now[0], { hidden: true })].concat(now.slice(2));
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: swapped })).status, 200);
+  const pub2 = await getJson("/api/categories");
+  assert.equal(pub2[0].id, now[1].id, "바꾼 순서가 고객 API에 그대로 나와야 한다");
+  assert.equal(pub2[1].hidden, true, "숨김 표시가 남아야 한다");
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: now })).status, 200);
+  assert.ok(!(await getJson("/api/categories"))[0].hidden, "숨김을 풀면 사라져야 한다");
+
   console.log("카테고리 검사 통과");
 })()
   .catch((e) => { console.error("실패:", e.message); process.exitCode = 1; })

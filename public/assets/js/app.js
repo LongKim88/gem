@@ -61,7 +61,8 @@
   /* ---------- 화면 1: 홈 ---------- */
   async function renderHome() {
     await ensureCats();
-    const buttons = CATS.map(function (c) {
+    const shown = CATS.filter((c) => !c.hidden);
+    const buttons = shown.map(function (c) {
       const bg = c.image ? ` style="background-image:url('${esc(c.image)}')"` : "";
       const hasImg = c.image ? " has-img" : "";
       return `
@@ -79,7 +80,7 @@
         <section class="home-hero">
           <span class="brand"><span class="logo">B</span>베플리카</span>
           <p class="hero-en">Golf &amp; Luxury Collection</p>
-          <p>골프 · 럭셔리 · 구매대행<br/>원하는 카테고리를 선택해 문의하세요.</p>
+          <p>${esc(shown.map((c) => c.name).join(" · "))}<br/>원하는 카테고리를 선택해 문의하세요.</p>
         </section>
         <div class="grid grid-stack">${buttons}</div>
         <div class="home-note">
@@ -94,7 +95,7 @@
   /* ---------- 화면 2: 카테고리(샵 목록) ---------- */
   async function renderCategory(catId, p1, p2) {
     await ensureCats();
-    if (!catMap[catId]) return renderHome();
+    if (!catMap[catId] || catMap[catId].hidden) return renderHome();
     return renderDirectCategory(catMap[catId], p1, p2);
   }
 

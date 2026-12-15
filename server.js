@@ -499,6 +499,7 @@ function cleanCategories(raw) {
     const img = catImage(c && c.image);
     if (img) out.image = img;
     if (c && c.consult) out.consult = true;
+    if (c && c.hidden) out.hidden = true;   // 고객 첫 화면에서 숨김 (상품·설정은 그대로)
     return out;
   });
 }

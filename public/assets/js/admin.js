@@ -237,7 +237,7 @@
           <div class="field">
             <label>카테고리 *</label>
             <select name="category" id="up-cat">
-              ${catalogCats().map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
+              ${catalogCats().map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.hidden ? " (숨김)" : ""}</option>`).join("")}
             </select>
           </div>
           <div class="field">
@@ -603,14 +603,20 @@
         <div class="hint">여기서 만든 이름이 고객 첫 화면의 칸이 됩니다. 사진은 나중에 넣어도 됩니다.</div>
       </div>
 
-      ${tree.map((cat) => {
+      ${tree.map((cat, i) => {
         const used = counts[cat.id] || { total: 0, subcats: {}, brands: {} };
         return `
         <div class="card">
           <div class="sec-row">
-            <h2 class="sec">${esc(cat.name)} ${used.total ? `<span class="badge">상품 ${used.total}</span>` : ""}</h2>
-            <button class="btn-ghost" data-del="cat" data-cat="${esc(cat.id)}">대분류 삭제</button>
+            <h2 class="sec">${esc(cat.name)} ${used.total ? `<span class="badge">상품 ${used.total}</span>` : ""}${cat.hidden ? ` <span class="badge">숨김</span>` : ""}</h2>
+            <div class="cat-row">
+              <button class="btn-ghost" data-move="up" data-cat="${esc(cat.id)}" ${i === 0 ? "disabled" : ""} title="위로">▲</button>
+              <button class="btn-ghost" data-move="down" data-cat="${esc(cat.id)}" ${i === tree.length - 1 ? "disabled" : ""} title="아래로">▼</button>
+              <button class="btn-ghost" data-del="cat" data-cat="${esc(cat.id)}">대분류 삭제</button>
+            </div>
           </div>
+          <label class="hint2"><input type="checkbox" data-k="hidden" data-cat="${esc(cat.id)}" ${cat.hidden ? "checked" : ""} />
+            첫 화면에서 숨기기 (상품은 지워지지 않습니다)</label>
           <div class="row-2">
             <div class="field"><label>이름</label>
               <input data-k="name" data-cat="${esc(cat.id)}" value="${esc(cat.name)}" /></div>
@@ -650,6 +656,10 @@
       if (!cat) return;
       const k = el.getAttribute("data-k");
       if (k === "consult") { el.onchange = () => (cat.consult = el.checked); return; }
+      if (k === "hidden") {
+        el.onchange = () => { cat.hidden = el.checked; saveAnd(el.checked ? "첫 화면에서 숨겼습니다" : "첫 화면에 다시 보입니다"); };
+        return;
+      }
       if (k === "optname") {
         const list = cat[el.getAttribute("data-key")] || [];
         const o = list.find((x) => x.id === el.getAttribute("data-id"));
@@ -657,6 +667,17 @@
         return;
       }
       el.oninput = () => (cat[k] = el.value);
+    });
+
+    /* 첫 화면 순서 — 위/아래로 한 칸씩 */
+    c.querySelectorAll("[data-move]").forEach((b) => {
+      b.onclick = () => {
+        const i = tree.findIndex((x) => x.id === b.getAttribute("data-cat"));
+        const j = i + (b.getAttribute("data-move") === "up" ? -1 : 1);
+        if (i < 0 || j < 0 || j >= tree.length) return;
+        tree.splice(j, 0, tree.splice(i, 1)[0]);
+        saveAnd("순서가 바뀌었습니다 ✅");
+      };
     });
 
     c.querySelectorAll("[data-savecat]").forEach((b) => {
