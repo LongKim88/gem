@@ -155,6 +155,11 @@
   padding: 6px; cursor: pointer;
 }
 .icon-btn:active { color: #ff8a8a; }
+.icon-btn[disabled] { opacity: 0.25; pointer-events: none; }
+
+/* 진열 순서 버튼 — 썸네일 왼쪽에 세로로 */
+.p-item .p-order { display: flex; flex-direction: column; flex: 0 0 auto; }
+.p-item .p-order .icon-btn { font-size: 13px; line-height: 1; padding: 4px 2px; }
 
 /* ---------- 피드 ---------- */
 .filters { display:flex; gap: 8px; overflow-x:auto; padding-bottom: 4px; margin-bottom: 12px; }

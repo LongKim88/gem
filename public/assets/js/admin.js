@@ -209,12 +209,20 @@
     const edit = products.find((x) => x.id === state.editing) || null;
     if (state.editing && !edit) state.editing = null;   // 삭제된 상품을 수정 중이었으면 신규 모드로
 
+    // 같은 자리끼리 묶여 오므로, 묶음의 처음·끝에서는 ▲▼ 를 잠근다
+    const where = (p) => [p.category, p.brand, p.subcat].join("|");
     const list = products.length
-      ? products.map((p) => {
+      ? products.map((p, i) => {
         const place = [catName(p.category), optName(p.category, "brands", p.brand), optName(p.category, "subcats", p.subcat)]
           .filter(Boolean).join(" › ");
+        const first = i === 0 || where(products[i - 1]) !== where(p);
+        const last = i === products.length - 1 || where(products[i + 1]) !== where(p);
         return `
         <div class="p-item">
+          <div class="p-order">
+            <button class="icon-btn" data-action="move-product" data-dir="up" data-id="${p.id}" ${first ? "disabled" : ""} title="위로">▲</button>
+            <button class="icon-btn" data-action="move-product" data-dir="down" data-id="${p.id}" ${last ? "disabled" : ""} title="아래로">▼</button>
+          </div>
           <div class="p-thumb">${imgOr(p.thumb || p.image, icon(p.category || state.me.category), p.title)}</div>
           <div class="p-main">
             <div class="t">${esc(p.title)}</div>
@@ -320,6 +328,16 @@
 
     c.querySelectorAll('[data-action="edit-product"]').forEach((b) => {
       b.onclick = () => { state.editing = Number(b.getAttribute("data-id")); loadProducts(); };
+    });
+
+    // 진열 순서 — 같은 자리 안에서 위/아래로 한 칸
+    c.querySelectorAll('[data-action="move-product"]').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await jsend("/api/my/products/" + b.getAttribute("data-id") + "/move", "POST", { dir: b.getAttribute("data-dir") });
+          loadProducts();
+        } catch (e) { toast(e.message, true); }
+      };
     });
 
     // 삭제

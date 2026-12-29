@@ -440,7 +440,8 @@ button { font-family: inherit; cursor: pointer; }
   display: flex; flex-direction: column;
 }
 .prod-thumb { aspect-ratio: 1/1; overflow: hidden; background: var(--card-2); }
-.prod-thumb img, .prod-thumb .ph { width: 100%; height: 100%; object-fit: cover; }
+/* 사진 전체가 보이도록 — 정사각이 아닌 사진도 잘리지 않는다 */
+.prod-thumb img, .prod-thumb .ph { width: 100%; height: 100%; object-fit: contain; }
 .prod-thumb .ph { font-size: 34px; }
 .prod-body { padding: 10px 12px 12px; display: flex; flex-direction: column; flex: 1; }
 /* 제목은 두 줄까지, 넘치면 … — 두 줄 자리를 늘 비워 둬 아래 줄이 흔들리지 않는다 */
@@ -622,7 +623,7 @@ button { font-family: inherit; cursor: pointer; }
   aspect-ratio: 1/1; background: var(--card-2);
   border-bottom: 1px solid var(--line); overflow: hidden;
 }
-.p-hero img, .p-hero .ph { width: 100%; height: 100%; object-fit: cover; }
+.p-hero img, .p-hero .ph { width: 100%; height: 100%; object-fit: contain; }
 .p-hero .ph { display: grid; place-items: center; font-size: 64px; }
 
 .p-info { padding-top: 16px; }
@@ -646,4 +647,22 @@ button { font-family: inherit; cursor: pointer; }
 .p-block p {
   margin: 10px 2px 0; color: var(--muted);
   font-size: 14.5px; line-height: 1.8; white-space: pre-wrap;
+}
+
+/* ---------- 검색창 ---------- */
+.searchbar {
+  display: flex; gap: 8px; align-items: center;
+  margin: 0 0 16px;
+}
+.searchbar.in-view { margin: 14px 0 0; }
+.searchbar input {
+  flex: 1; min-width: 0;
+  background: var(--card-2); border: 1px solid var(--line); color: var(--ink);
+  border-radius: 12px; padding: 13px 14px; font-size: 16px; font-family: inherit;
+}
+.searchbar input::placeholder { color: var(--muted); }
+.searchbar input:focus { outline: none; border-color: var(--gold); }
+.searchbar button {
+  flex: 0 0 auto; border: 1px solid var(--line); background: var(--card-2);
+  border-radius: 12px; padding: 12px 14px; font-size: 16px; cursor: pointer;
 }

@@ -142,6 +142,8 @@ function init() {
   try { db.exec("ALTER TABLE products ADD COLUMN subcat TEXT"); } catch (e) {} // 직판 하위 카테고리
   try { db.exec("ALTER TABLE products ADD COLUMN brand TEXT"); } catch (e) {}  // 브랜드(3단계)
   try { db.exec("ALTER TABLE products ADD COLUMN detail TEXT"); } catch (e) {} // 상세 블록 JSON [{image,text}]
+  // 진열 순서 — 0이면 아직 안 건드린 상품(새 상품이 위로), 1부터는 관리자가 정한 자리
+  try { db.exec("ALTER TABLE products ADD COLUMN sort INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
 
   db.exec(`CREATE INDEX IF NOT EXISTS idx_products_shop ON products(shop_id);`);
 }

@@ -50,6 +50,23 @@
   }
   function catIcon(id) { return (catMap[id] && catMap[id].icon) || "🛍️"; }
   function catName(id) { return (catMap[id] && catMap[id].name) || id; }
+  function brandOf(p) {
+    const b = ((catMap[p.category] || {}).brands || []).find((x) => x.id === p.brand);
+    return b ? b.name : "";
+  }
+  /* 상품 카드 한 장 — 목록과 검색 결과가 같은 모양을 쓴다 */
+  function prodCard(p) {
+    return `
+      <div class="prod-card" onclick="location.hash='#/p/${p.id}'">
+        <div class="prod-thumb">${imgOrPlaceholder(p.thumb || p.image, catIcon(p.category), p.title)}</div>
+        <div class="prod-body">
+          ${brandOf(p) ? `<div class="prod-brand">${esc(brandOf(p))}</div>` : ""}
+          <div class="prod-title">${esc(p.title)}</div>
+          ${p.description ? `<div class="prod-desc">${esc(p.description)}</div>` : ""}
+          <div class="prod-price">${esc(p.price || "문의")}</div>
+        </div>
+      </div>`;
+  }
 
   /* ---------- 카테고리 로드 ---------- */
   async function ensureCats() {
@@ -82,6 +99,11 @@
           <p class="hero-en">Golf &amp; Luxury Collection</p>
           <p>${esc(shown.map((c) => c.name).join(" · "))}<br/>원하는 카테고리를 선택해 문의하세요.</p>
         </section>
+        <form class="searchbar" onsubmit="return window.__search(this)">
+          <input type="search" name="q" placeholder="상품명 · 브랜드로 검색" aria-label="상품 검색"
+                 inputmode="search" enterkeyhint="search" autocomplete="off" />
+          <button type="submit" aria-label="검색">🔍</button>
+        </form>
         <div class="grid grid-stack">${buttons}</div>
         <div class="home-note">
           💬 상품 문의·주문은 <b>카카오톡 오픈채팅</b>으로 바로 연결됩니다.
@@ -254,7 +276,6 @@
     const store = data.store || {};
     const kakao = real(store.kakao);
     const phone = real(store.phone);
-    const icon = catIcon(cat.id);
     const subName = (subs.find((x) => x.id === subcat) || {}).name || "";
     const brandName = (id) => (brands.find((b) => b.id === id) || {}).name || "";
 
@@ -270,16 +291,7 @@
       : "";
 
     const grid = items.length
-      ? `<div class="prod-grid">${items.map((p) => `
-          <div class="prod-card" onclick="location.hash='#/p/${p.id}'">
-            <div class="prod-thumb">${imgOrPlaceholder(p.thumb || p.image, icon, p.title)}</div>
-            <div class="prod-body">
-              ${p.brand && brandName(p.brand) ? `<div class="prod-brand">${esc(brandName(p.brand))}</div>` : ""}
-              <div class="prod-title">${esc(p.title)}</div>
-              ${p.description ? `<div class="prod-desc">${esc(p.description)}</div>` : ""}
-              <div class="prod-price">${esc(p.price || "문의")}</div>
-            </div>
-          </div>`).join("")}</div>`
+      ? `<div class="prod-grid">${items.map((p) => prodCard(Object.assign({ category: cat.id }, p))).join("")}</div>`
       : `<div class="empty" style="padding:40px 20px">해당 상품이 준비 중입니다.</div>`;
 
     const bookBar = (kakao || phone)
@@ -305,6 +317,51 @@
       </div>
       ${bookBar}`;
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- 검색 ---------- */
+  window.__search = function (form) {
+    const q = String(form.q.value || "").trim();
+    if (q) location.hash = "#/q/" + encodeURIComponent(q);
+    return false;
+  };
+
+  async function renderSearch(q0) {
+    await ensureCats();
+    app.innerHTML = `
+      <div class="view">
+        ${topbar("검색", "상품명 · 브랜드", "#/")}
+        <form class="searchbar in-view" onsubmit="return false">
+          <input type="search" id="q-input" value="${esc(q0)}" placeholder="상품명 · 브랜드로 검색" aria-label="상품 검색"
+                 inputmode="search" enterkeyhint="search" autocomplete="off" />
+          <button type="button" aria-label="검색">🔍</button>
+        </form>
+        <section class="section"><div id="q-results"><div class="empty">찾는 중…</div></div></section>
+        <div class="footer">© 베플리카</div>
+      </div>`;
+    const input = document.getElementById("q-input");
+    const out = document.getElementById("q-results");
+
+    async function run() {
+      const q = input.value.trim();
+      // 주소도 같이 바꿔둔다 — 상세를 보고 뒤로 와도 찾던 말이 남도록 (다시 그리지는 않는다)
+      history.replaceState(null, "", "#/q/" + encodeURIComponent(q));
+      if (!q) return (out.innerHTML = `<div class="empty">상품명이나 브랜드를 입력해 주세요.</div>`);
+      let items = [];
+      try { items = (await api("/api/search?q=" + encodeURIComponent(q))).products || []; }
+      catch (e) { return (out.innerHTML = `<div class="empty">검색에 실패했습니다.</div>`); }
+      out.innerHTML = items.length
+        ? `<h2>검색 결과 <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
+           <div class="prod-grid">${items.map(prodCard).join("")}</div>`
+        : `<div class="empty" style="padding:40px 20px">“${esc(q)}” 결과가 없습니다.</div>`;
+    }
+
+    let t;
+    input.oninput = () => { clearTimeout(t); t = setTimeout(run, 250); };
+    input.form.querySelector("button").onclick = run;
+    run();
+    window.scrollTo(0, 0);
+    if (!q0) input.focus();
   }
 
   /* ---------- 화면 3: 상품 상세 ---------- */
@@ -377,6 +434,7 @@
     const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
     if (parts[0] === "cat" && parts[1]) return renderCategory(parts[1], parts[2], parts[3]);
     if (parts[0] === "p" && parts[1]) return renderProduct(parts[1]);
+    if (parts[0] === "q") return renderSearch(decodeURIComponent(parts[1] || ""));
     return renderHome();
   }
   window.addEventListener("hashchange", route);

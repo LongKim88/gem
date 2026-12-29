@@ -200,7 +200,7 @@ app.get("/api/direct/:catId/products", (req, res) => {
        FROM products p JOIN shops s ON s.id = p.shop_id
        WHERE s.role='official' AND s.active=1 AND p.active=1
          AND COALESCE(p.category, s.category) = ?
-       ORDER BY p.subcat, p.id`
+       ORDER BY p.subcat, p.sort, p.id DESC`
     )
     .all(req.params.catId);
   // 직영 스토어: 해당 카테고리 전담 스토어가 있으면 그것, 없으면 공용 직영 스토어
@@ -208,6 +208,36 @@ app.get("/api/direct/:catId/products", (req, res) => {
     db.prepare("SELECT name, kakao, phone FROM shops WHERE role='official' AND category=? AND active=1 LIMIT 1").get(req.params.catId) ||
     db.prepare("SELECT name, kakao, phone FROM shops WHERE role='official' AND active=1 ORDER BY id LIMIT 1").get();
   res.json({ products: rows, store: store || null });
+});
+
+/* 상품 검색 — 상품명·설명으로 찾고, 브랜드/분류는 이름(한글·영문)을 id 로 바꿔 함께 찾는다.
+   예: "샤넬" → chanel, "가방" → bag */
+app.get("/api/search", (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 1) return res.json({ products: [] });
+  const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
+  const low = q.toLowerCase();
+  const ids = [];
+  // 숨긴 대분류와 상담(구매대행)은 검색에서도 빼둔다 — 고객이 둘러볼 수 없는 자리라서
+  const cats = getCategories().filter((c) => !c.hidden && !c.consult);
+  for (const c of cats)
+    for (const key of ["brands", "subcats"])
+      for (const o of c[key] || [])
+        if (String(o.name).toLowerCase().includes(low)) ids.push(o.id);
+  const holes = ids.map(() => "?").join(",") || "NULL";
+  const catHoles = cats.map(() => "?").join(",") || "NULL";
+  const rows = db
+    .prepare(
+      `SELECT p.id, p.title, p.description, p.price, p.thumb, p.image, p.category, p.subcat, p.brand
+       FROM products p JOIN shops s ON s.id = p.shop_id
+       WHERE s.role='official' AND s.active=1 AND p.active=1
+         AND COALESCE(p.category, s.category) IN (${catHoles})
+         AND (p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\'
+              OR p.brand LIKE ? ESCAPE '\\' OR p.brand IN (${holes}) OR p.subcat IN (${holes}))
+       ORDER BY p.sort, p.id DESC LIMIT 60`
+    )
+    .all(...cats.map((c) => c.id), like, like, like, ...ids, ...ids);
+  res.json({ products: rows });
 });
 
 // 상품 상세 — 링크 공유용. 직영 스토어의 노출 중인 상품만.
@@ -356,7 +386,8 @@ app.post("/api/my/upload", requireShop, upload.single("image"), async (req, res)
 
 app.get("/api/my/products", requireShop, (req, res) => {
   const rows = db
-    .prepare("SELECT * FROM products WHERE shop_id=? AND active=1 ORDER BY created_at DESC, id DESC")
+    // 고객 화면과 같은 순서로 — 자리(카테고리›브랜드›하위분류)끼리 묶고, 그 안은 정한 순서대로
+    .prepare("SELECT * FROM products WHERE shop_id=? AND active=1 ORDER BY category, brand, subcat, sort, id DESC")
     .all(req.shop.id);
   res.json({ products: rows, count: rows.length });
 });
@@ -432,6 +463,26 @@ app.patch("/api/my/products/:id", requireShop, upload.single("image"), async (re
   ).run(String(title).trim(), description || null, price || null, image, thumb, kind,
         place.category, place.subcat, place.brand, detail, p.id);
   res.json({ product: db.prepare("SELECT * FROM products WHERE id=?").get(p.id) });
+});
+
+/* 진열 순서 한 칸 옮기기 — 같은 자리(카테고리·브랜드·하위분류) 안에서만 움직인다 */
+app.post("/api/my/products/:id/move", requireShop, (req, res) => {
+  const p = db.prepare("SELECT * FROM products WHERE id=? AND shop_id=? AND active=1").get(req.params.id, req.shop.id);
+  if (!p) return res.status(404).json({ error: "상품을 찾을 수 없습니다." });
+  const group = db
+    .prepare(
+      `SELECT id FROM products WHERE shop_id=? AND active=1
+         AND IFNULL(category,'')=IFNULL(?,'') AND IFNULL(brand,'')=IFNULL(?,'') AND IFNULL(subcat,'')=IFNULL(?,'')
+       ORDER BY sort, id DESC`
+    )
+    .all(req.shop.id, p.category, p.brand, p.subcat);
+  const i = group.findIndex((x) => x.id === p.id);
+  const j = i + (req.body && req.body.dir === "down" ? 1 : -1);
+  if (i < 0 || j < 0 || j >= group.length) return res.json({ ok: true });
+  group.splice(j, 0, group.splice(i, 1)[0]);
+  const up = db.prepare("UPDATE products SET sort=? WHERE id=?");
+  group.forEach((x, k) => up.run(k + 1, x.id)); // 1부터 다시 매긴다 (새 상품의 0 은 늘 맨 위)
+  res.json({ ok: true });
 });
 
 app.delete("/api/my/products/:id", requireShop, (req, res) => {

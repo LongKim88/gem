@@ -86,6 +86,33 @@ const getJson = (u) => call("GET", u).then((r) => r.body);
   assert.equal((await call("PUT", "/api/admin/categories", { categories: now })).status, 200);
   assert.ok(!(await getJson("/api/categories"))[0].hidden, "숨김을 풀면 사라져야 한다");
 
+  // 8. 진열 순서 — 새 상품이 맨 위, ▲▼ 로 자리를 바꾸면 고객 화면에도 그대로
+  const inAcc = () =>
+    getJson("/api/direct/golf/products").then((d) =>
+      d.products.filter((p) => p.brand === "pxg" && p.subcat === "acc").map((p) => p.id));
+  const fresh = await call("POST", "/api/my/products", { title: "검사신상", category: "golf", brand: "pxg", subcat: "소품" });
+  assert.equal(fresh.status, 201);
+  const ids = await inAcc();
+  assert.equal(ids[0], fresh.body.product.id, "새 상품이 맨 위에 와야 한다");
+  const move = (id, dir) => call("POST", "/api/my/products/" + id + "/move", { dir });
+  assert.equal((await move(ids[0], "up")).status, 200); // 이미 맨 위면 아무 일도 없어야 한다
+  assert.deepEqual(await inAcc(), ids, "맨 위에서 더 올려도 그대로");
+  await move(ids[0], "down");
+  assert.deepEqual(await inAcc(), [ids[1], ids[0]].concat(ids.slice(2)), "한 칸 내려가야 한다");
+  await move(ids[0], "up");
+  assert.deepEqual(await inAcc(), ids, "다시 올리면 원래대로");
+
+  // 9. 검색 — 상품명·브랜드로 찾고, 숨긴 대분류와 상담 카테고리는 빠진다
+  const find = (q) => getJson("/api/search?q=" + encodeURIComponent(q)).then((d) => d.products);
+  assert.ok((await find("검사신상")).some((p) => p.id === fresh.body.product.id), "상품명으로 찾아야 한다");
+  assert.ok((await find("pxg")).length, "브랜드로 찾아야 한다");
+  assert.equal((await find("%")).length, 0, "와일드카드는 글자 그대로 다뤄야 한다");
+  assert.equal((await find("")).length, 0, "빈 검색은 결과 없음");
+  const hidGolf = (await getJson("/api/admin/categories")).categories
+    .map((c) => (c.id === "golf" ? Object.assign({}, c, { hidden: true }) : c));
+  await call("PUT", "/api/admin/categories", { categories: hidGolf });
+  assert.equal((await find("검사신상")).length, 0, "숨긴 대분류의 상품은 검색에도 안 나와야 한다");
+
   console.log("카테고리 검사 통과");
 })()
   .catch((e) => { console.error("실패:", e.message); process.exitCode = 1; })
