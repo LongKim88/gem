@@ -106,10 +106,10 @@
     const buttons = subs.map((s2) => {
       const bg = s2.image ? ` style="background-image:url('${esc(s2.image)}')"` : "";
       return `
-      <button class="cat-btn sub-tile${s2.image ? " has-img" : ""}"${bg} onclick="location.hash='${base}/${esc(s2.id)}'">
+      <button class="cat-btn sub-tile${s2.image ? " has-img" : ""}"${bg} aria-label="${esc(s2.name)}" onclick="location.hash='${base}/${esc(s2.id)}'">
         <span class="cat-overlay"></span>
         <span class="cat-text">
-          <span class="sub-tile-name">${esc(s2.name)}</span>
+          ${s2.image && cat.hideTileName ? "" : `<span class="sub-tile-name">${esc(s2.name)}</span>`}
         </span>
       </button>`;
     }).join("");

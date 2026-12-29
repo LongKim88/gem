@@ -617,6 +617,8 @@
           </div>
           <label class="hint2"><input type="checkbox" data-k="hidden" data-cat="${esc(cat.id)}" ${cat.hidden ? "checked" : ""} />
             첫 화면에서 숨기기 (상품은 지워지지 않습니다)</label>
+          <label class="hint2"><input type="checkbox" data-k="hideTileName" data-cat="${esc(cat.id)}" ${cat.hideTileName ? "checked" : ""} />
+            하위분류 사진에 이름이 들어 있음 — 이름 글자를 겹쳐 쓰지 않기</label>
           <div class="row-2">
             <div class="field"><label>이름</label>
               <input data-k="name" data-cat="${esc(cat.id)}" value="${esc(cat.name)}" /></div>
@@ -656,6 +658,10 @@
       if (!cat) return;
       const k = el.getAttribute("data-k");
       if (k === "consult") { el.onchange = () => (cat.consult = el.checked); return; }
+      if (k === "hideTileName") {
+        el.onchange = () => { cat.hideTileName = el.checked; saveAnd("저장되었습니다 ✅"); };
+        return;
+      }
       if (k === "hidden") {
         el.onchange = () => { cat.hidden = el.checked; saveAnd(el.checked ? "첫 화면에서 숨겼습니다" : "첫 화면에 다시 보입니다"); };
         return;
