@@ -104,14 +104,6 @@
     const base = "#/cat/" + esc(cat.id) + (brand ? "/" + esc(brand) : "");
     const brandName = ((cat.brands || []).find((b) => b.id === brand) || {}).name || "";
     const buttons = subs.map((s2) => {
-      // 사진이 곧 버튼인 방식(로고에 이름이 들어 있음) — 브랜드 타일과 같은 모양
-      if (cat.logoTiles && s2.image) return `
-      <button class="cat-btn brand-tile has-btn" aria-label="${esc(s2.name)}" onclick="location.hash='${base}/${esc(s2.id)}'">
-        <span class="cat-text">
-          <img class="brand-logo" src="${esc(s2.image)}" alt="${esc(s2.name)}" loading="lazy" decoding="async"
-            onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-tile-name',textContent:'${esc(s2.name)}'}))" />
-        </span>
-      </button>`;
       const bg = s2.image ? ` style="background-image:url('${esc(s2.image)}')"` : "";
       return `
       <button class="cat-btn sub-tile${s2.image ? " has-img" : ""}"${bg} aria-label="${esc(s2.name)}" onclick="location.hash='${base}/${esc(s2.id)}'">
@@ -129,7 +121,22 @@
                   : `<div class="empty" style="padding:40px 20px">상품이 준비 중입니다.</div>`}
         <div class="footer">© 베플리카</div>
       </div>`;
+    markButtonArt();
     window.scrollTo(0, 0);
+  }
+
+  /* 올린 사진이 '버튼 아트'(가로로 넓은 판)면 — 브랜드 버튼처럼 사진만 보여준다.
+     덧씌운 어둠과 이름 글자를 걷어낸다. 정사각 상품 사진은 그대로 이름이 남는다. */
+  function markButtonArt() {
+    app.querySelectorAll(".sub-tile.has-img").forEach((el) => {
+      const url = (el.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/) || [])[1];
+      if (!url) return;
+      const probe = new Image();
+      probe.onload = () => {
+        if (probe.naturalWidth / probe.naturalHeight >= 1.4) el.classList.add("as-btn");
+      };
+      probe.src = url;
+    });
   }
 
   /* ---------- 화면 2-B': 구매대행 상담 페이지 ---------- */

@@ -522,6 +522,18 @@ button { font-family: inherit; cursor: pointer; }
 .cat-btn.sub-tile.has-img .sub-tile-name {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
+/* 사진 자체가 버튼인 아트 — 카드 장식·어둠·이름을 걷어내고 사진 그대로 (브랜드 버튼과 같은 모양) */
+.cat-btn.sub-tile.as-btn {
+  background-color: transparent;
+  background-size: contain;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  aspect-ratio: 1373 / 901;
+}
+.cat-btn.sub-tile.as-btn .cat-overlay,
+.cat-btn.sub-tile.as-btn .sub-tile-name { display: none; }
+
 /* 상품이 보이도록 오버레이는 하단(라벨 영역)에만 */
 .cat-btn.sub-tile.has-img .cat-overlay {
   background: linear-gradient(to top,
