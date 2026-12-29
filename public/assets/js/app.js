@@ -258,10 +258,12 @@
     const subName = (subs.find((x) => x.id === subcat) || {}).name || "";
     const brandName = (id) => (brands.find((b) => b.id === id) || {}).name || "";
 
-    // 상단 브랜드 이동 칩 — 다른 메이커로 바로 이동
+    // 상단 브랜드 이동 칩 — 이 하위분류에 상품이 있는 브랜드만 (빈 화면으로 가는 칩 없음)
+    const navBrands = brands.filter((b) =>
+      (data.products || []).some((p) => p.brand === b.id && p.subcat === subcat));
     const brandNav = useBrand
       ? `<div class="brandnav">
-           ${brands.map((b) =>
+           ${navBrands.map((b) =>
              `<button class="brand-chip ${b.id === brand ? "on" : ""}" onclick="location.hash='#/cat/${esc(cat.id)}/${esc(b.id)}/${esc(subcat)}'">${esc(b.name)}</button>`
            ).join("")}
          </div>`
