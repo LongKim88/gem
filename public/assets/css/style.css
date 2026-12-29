@@ -433,20 +433,27 @@ button { font-family: inherit; cursor: pointer; }
 .prod-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
 }
+/* 카드 안을 세로로 쌓고 가격을 맨 아래에 붙인다 — 제목이 한 줄이든 두 줄이든 가격 높이가 같도록 */
 .prod-card {
   background: var(--card-2); border: 1px solid var(--line);
   border-radius: 14px; overflow: hidden;
+  display: flex; flex-direction: column;
 }
 .prod-thumb { aspect-ratio: 1/1; overflow: hidden; background: var(--card-2); }
 .prod-thumb img, .prod-thumb .ph { width: 100%; height: 100%; object-fit: cover; }
 .prod-thumb .ph { font-size: 34px; }
-.prod-body { padding: 10px 12px 12px; }
-.prod-title { font-weight: 800; font-size: 14px; margin-bottom: 2px; }
+.prod-body { padding: 10px 12px 12px; display: flex; flex-direction: column; flex: 1; }
+/* 제목은 두 줄까지, 넘치면 … — 두 줄 자리를 늘 비워 둬 아래 줄이 흔들리지 않는다 */
+.prod-title {
+  font-weight: 800; font-size: 14px; margin-bottom: 2px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; min-height: 2.8em; line-height: 1.4;
+}
 .prod-desc {
   color: var(--muted); font-size: 12px; margin-bottom: 6px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.prod-price { color: var(--gold); font-weight: 900; font-size: 14px; }
+.prod-price { color: var(--gold); font-weight: 900; font-size: 14px; margin-top: auto; }
 
 /* ---------- 직판 카테고리: 상단 하위카테고리 내비 ---------- */
 .subnav {
