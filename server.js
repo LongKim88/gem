@@ -500,7 +500,7 @@ function cleanCategories(raw) {
     if (img) out.image = img;
     if (c && c.consult) out.consult = true;
     if (c && c.hidden) out.hidden = true;   // 고객 첫 화면에서 숨김 (상품·설정은 그대로)
-    if (c && c.hideTileName) out.hideTileName = true;   // 타일 사진에 이름이 박혀 있어 글자를 또 쓰지 않음
+    if (c && c.logoTiles) out.logoTiles = true;   // 하위분류를 브랜드 버튼(로고 이미지)처럼 보여줌
     return out;
   });
 }

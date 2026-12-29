@@ -104,12 +104,20 @@
     const base = "#/cat/" + esc(cat.id) + (brand ? "/" + esc(brand) : "");
     const brandName = ((cat.brands || []).find((b) => b.id === brand) || {}).name || "";
     const buttons = subs.map((s2) => {
+      // 사진이 곧 버튼인 방식(로고에 이름이 들어 있음) — 브랜드 타일과 같은 모양
+      if (cat.logoTiles && s2.image) return `
+      <button class="cat-btn brand-tile has-btn" aria-label="${esc(s2.name)}" onclick="location.hash='${base}/${esc(s2.id)}'">
+        <span class="cat-text">
+          <img class="brand-logo" src="${esc(s2.image)}" alt="${esc(s2.name)}" loading="lazy" decoding="async"
+            onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-tile-name',textContent:'${esc(s2.name)}'}))" />
+        </span>
+      </button>`;
       const bg = s2.image ? ` style="background-image:url('${esc(s2.image)}')"` : "";
       return `
       <button class="cat-btn sub-tile${s2.image ? " has-img" : ""}"${bg} aria-label="${esc(s2.name)}" onclick="location.hash='${base}/${esc(s2.id)}'">
         <span class="cat-overlay"></span>
         <span class="cat-text">
-          ${s2.image && cat.hideTileName ? "" : `<span class="sub-tile-name">${esc(s2.name)}</span>`}
+          <span class="sub-tile-name">${esc(s2.name)}</span>
         </span>
       </button>`;
     }).join("");
