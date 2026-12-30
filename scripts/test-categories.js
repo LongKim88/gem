@@ -106,6 +106,7 @@ const getJson = (u) => call("GET", u).then((r) => r.body);
   const find = (q) => getJson("/api/search?q=" + encodeURIComponent(q)).then((d) => d.products);
   assert.ok((await find("검사신상")).some((p) => p.id === fresh.body.product.id), "상품명으로 찾아야 한다");
   assert.ok((await find("pxg")).length, "브랜드로 찾아야 한다");
+  assert.ok((await find("골프")).length, "대분류 이름으로도 찾아야 한다");
   assert.equal((await find("%")).length, 0, "와일드카드는 글자 그대로 다뤄야 한다");
   assert.equal((await find("")).length, 0, "빈 검색은 결과 없음");
   const hidGolf = (await getJson("/api/admin/categories")).categories

@@ -220,11 +220,15 @@ app.get("/api/search", (req, res) => {
   const ids = [];
   // 숨긴 대분류와 상담(구매대행)은 검색에서도 빼둔다 — 고객이 둘러볼 수 없는 자리라서
   const cats = getCategories().filter((c) => !c.hidden && !c.consult);
-  for (const c of cats)
+  const hitCats = []; // 대분류 이름으로 찾은 경우 — 그 안의 상품 전부
+  for (const c of cats) {
+    if (String(c.name).toLowerCase().includes(low)) hitCats.push(c.id);
     for (const key of ["brands", "subcats"])
       for (const o of c[key] || [])
         if (String(o.name).toLowerCase().includes(low)) ids.push(o.id);
+  }
   const holes = ids.map(() => "?").join(",") || "NULL";
+  const hitHoles = hitCats.map(() => "?").join(",") || "NULL";
   const catHoles = cats.map(() => "?").join(",") || "NULL";
   const rows = db
     .prepare(
@@ -233,10 +237,11 @@ app.get("/api/search", (req, res) => {
        WHERE s.role='official' AND s.active=1 AND p.active=1
          AND COALESCE(p.category, s.category) IN (${catHoles})
          AND (p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\'
-              OR p.brand LIKE ? ESCAPE '\\' OR p.brand IN (${holes}) OR p.subcat IN (${holes}))
+              OR p.brand LIKE ? ESCAPE '\\' OR p.brand IN (${holes}) OR p.subcat IN (${holes})
+              OR COALESCE(p.category, s.category) IN (${hitHoles}))
        ORDER BY p.sort, p.id DESC LIMIT 60`
     )
-    .all(...cats.map((c) => c.id), like, like, like, ...ids, ...ids);
+    .all(...cats.map((c) => c.id), like, like, like, ...ids, ...ids, ...hitCats);
   res.json({ products: rows });
 });
 
