@@ -107,6 +107,16 @@ const getJson = (u) => call("GET", u).then((r) => r.body);
   assert.ok((await find("검사신상")).some((p) => p.id === fresh.body.product.id), "상품명으로 찾아야 한다");
   assert.ok((await find("pxg")).length, "브랜드로 찾아야 한다");
   assert.ok((await find("골프")).length, "대분류 이름으로도 찾아야 한다");
+  assert.equal((await find("피엑스지")).length, 0, "별명을 넣기 전엔 안 나와야 한다");
+  const withAlias = (await getJson("/api/admin/categories")).categories.map((c) =>
+    c.id !== "golf" ? c : Object.assign({}, c, {
+      brands: c.brands.map((b) => (b.id === "pxg" ? Object.assign({}, b, { alias: "피엑스지" }) : b)),
+    }));
+  assert.equal((await call("PUT", "/api/admin/categories", { categories: withAlias })).status, 200);
+  assert.ok((await find("피엑스지")).length, "검색용 한글 이름으로 찾아야 한다");
+  const keptAlias = (await getJson("/api/categories")).find((c) => c.id === "golf")
+    .brands.find((b) => b.id === "pxg").alias;
+  assert.equal(keptAlias, "피엑스지", "저장 뒤에도 남아 있어야 한다");
   assert.equal((await find("%")).length, 0, "와일드카드는 글자 그대로 다뤄야 한다");
   assert.equal((await find("")).length, 0, "빈 검색은 결과 없음");
   const hidGolf = (await getJson("/api/admin/categories")).categories

@@ -605,6 +605,8 @@
       const n = used[o.id] || 0;
       return `<div class="cat-row">
         <input data-k="optname" data-cat="${esc(cat.id)}" data-key="${key}" data-id="${esc(o.id)}" value="${esc(o.name)}" />
+        <input class="cat-alias" data-k="optalias" data-cat="${esc(cat.id)}" data-key="${key}" data-id="${esc(o.id)}"
+               value="${esc(o.alias || "")}" placeholder="한글 검색어" title="손님이 한글로 찾을 수 있게 — 예: 샤넬 (화면에는 안 보입니다)" />
         <span class="cat-count">${n ? "상품 " + n : ""}</span>
         ${picBtn(key, cat.id, o.id, key === "brands" ? o.logo : o.image)}
         <button class="btn-ghost" data-del="${key}" data-cat="${esc(cat.id)}" data-id="${esc(o.id)}">삭제</button>
@@ -678,10 +680,11 @@
         el.onchange = () => { cat.hidden = el.checked; saveAnd(el.checked ? "첫 화면에서 숨겼습니다" : "첫 화면에 다시 보입니다"); };
         return;
       }
-      if (k === "optname") {
+      if (k === "optname" || k === "optalias") {
         const list = cat[el.getAttribute("data-key")] || [];
         const o = list.find((x) => x.id === el.getAttribute("data-id"));
-        el.oninput = () => { if (o) o.name = el.value; };
+        const field = k === "optname" ? "name" : "alias";
+        el.oninput = () => { if (o) o[field] = el.value; };
         return;
       }
       el.oninput = () => (cat[k] = el.value);

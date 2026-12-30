@@ -226,7 +226,7 @@ app.get("/api/search", (req, res) => {
     if (String(c.name).toLowerCase().includes(low)) hitCats.push(c.id);
     for (const key of ["brands", "subcats"])
       for (const o of c[key] || [])
-        if (String(o.name).toLowerCase().includes(low)) ids.push(o.id);
+        if ((o.name + " " + (o.alias || "")).toLowerCase().includes(low)) ids.push(o.id);
   }
   const holes = ids.map(() => "?").join(",") || "NULL";
   const hitHoles = hitCats.map(() => "?").join(",") || "NULL";
@@ -531,6 +531,9 @@ function catOptions(raw, label, imgKey) {
     if (seen.has(id)) throw new Error(label + " 가 중복됐습니다: " + name);
     seen.add(id);
     const out = { id, name };
+    // 검색용 다른 이름 (예: CHANEL → 샤넬) — 화면에는 안 보이고 검색에서만 쓴다
+    const alias = String((o && o.alias) || "").trim().slice(0, 60);
+    if (alias) out.alias = alias;
     const img = catImage(o && o[imgKey]);
     if (img) out[imgKey] = img;
     return out;
