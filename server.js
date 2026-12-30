@@ -88,7 +88,8 @@ async function processImage(buffer) {
     .toFile(path.join(UPLOAD_DIR, detailName));
   await sharp(buffer)
     .rotate()
-    .resize({ width: 500, height: 500, fit: "cover", position: "attention" })
+    // 자르지 않는다 — 500 안에 통째로 넣는다 (목록 칸에서 사진 전체가 보이도록)
+    .resize({ width: 500, height: 500, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 72 })
     .toFile(path.join(UPLOAD_DIR, thumbName));
   return { image: "/uploads/" + detailName, thumb: "/uploads/" + thumbName };
