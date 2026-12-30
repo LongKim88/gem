@@ -622,7 +622,34 @@ app.use((err, req, res, next) => {
   next();
 });
 
+/* 한 번만 도는 보수 작업 — 예전에 정사각으로 잘라 저장한 썸네일을 원본 비율로 다시 만든다.
+   상세용 원본(image)이 그대로 남아 있어서 거기서 다시 뽑는다. 끝나면 표시해 두고 다신 안 한다. */
+async function rebuildThumbs() {
+  if (db.prepare("SELECT value FROM settings WHERE key='thumbs_rebuilt'").get()) return;
+  const rows = db.prepare("SELECT id, image FROM products WHERE active=1 AND image LIKE '/uploads/%'").all();
+  let done = 0;
+  for (const r of rows) {
+    const src = path.join(UPLOAD_DIR, path.basename(r.image));
+    try {
+      if (!fs.existsSync(src)) continue;
+      const m = await sharp(src).metadata();
+      if (m.width === m.height) continue; // 원본이 정사각이면 잘린 적이 없다
+      const name = path.basename(r.image).replace(/\.webp$/i, "") + "_thumb.webp";
+      await sharp(src)
+        .resize({ width: 500, height: 500, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 72 })
+        .toFile(path.join(UPLOAD_DIR, name));
+      db.prepare("UPDATE products SET thumb=? WHERE id=?").run("/uploads/" + name, r.id);
+      done++;
+    } catch (e) { /* 한 장이 실패해도 나머지는 계속 */ }
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('thumbs_rebuilt', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .run(String(done));
+  console.log(`썸네일 ${done}장을 원래 비율로 다시 만들었습니다.`);
+}
+
 app.listen(PORT, () => {
   console.log(`JEM 서버 실행 → http://localhost:${PORT}`);
   console.log(`관리자 페이지 → http://localhost:${PORT}/admin`);
+  rebuildThumbs().catch((e) => console.error("썸네일 재생성 실패:", e.message));
 });
