@@ -652,8 +652,19 @@ async function rebuildThumbs() {
   console.log(`썸네일 ${done}장을 원래 비율로 다시 만들었습니다.`);
 }
 
+/* 한 번만 도는 보수 작업 — 가격 칸에 '공식 홈 참고'로 들어간 상품을 '가격 문의'로 바꾼다.
+   끝나면 표시해 두고 다신 안 한다. */
+function relabelPrices() {
+  if (db.prepare("SELECT value FROM settings WHERE key='price_relabel'").get()) return;
+  const n = db.prepare("UPDATE products SET price='가격 문의' WHERE price='공식 홈 참고'").run().changes;
+  db.prepare("INSERT INTO settings (key, value) VALUES ('price_relabel', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .run(String(n));
+  console.log(`가격 ${n}개를 '가격 문의'로 바꿨습니다.`);
+}
+
 app.listen(PORT, () => {
   console.log(`JEM 서버 실행 → http://localhost:${PORT}`);
   console.log(`관리자 페이지 → http://localhost:${PORT}/admin`);
+  relabelPrices();
   rebuildThumbs().catch((e) => console.error("썸네일 재생성 실패:", e.message));
 });
