@@ -55,7 +55,7 @@
           ${brandOf(p) ? `<div class="prod-brand">${esc(brandOf(p))}</div>` : ""}
           <div class="prod-title">${esc(p.title)}</div>
           ${p.description ? `<div class="prod-desc">${esc(p.description)}</div>` : ""}
-          <div class="prod-price">${esc(p.price || "문의")}</div>
+          <div class="prod-price">${esc(p.price || "가격 문의")}</div>
         </div>
       </div>`;
   }
@@ -300,7 +300,7 @@
         <section class="section p-info">
           ${brand.name ? `<div class="prod-brand">${esc(brand.name)}</div>` : ""}
           <h1 class="p-name">${esc(p.title)}</h1>
-          <div class="p-price">${esc(p.price || "문의")}</div>
+          <div class="p-price">${esc(p.price || "가격 문의")}</div>
           ${p.description ? `<p class="p-desc">${esc(p.description)}</p>` : ""}
         </section>
 
