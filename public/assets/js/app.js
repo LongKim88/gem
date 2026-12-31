@@ -255,7 +255,7 @@
       try { items = (await api("/api/search?q=" + encodeURIComponent(q))).products || []; }
       catch (e) { return (out.innerHTML = `<div class="empty">검색에 실패했습니다.</div>`); }
       out.innerHTML = items.length
-        ? `<h2>검색 결과 <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
+        ? `<h2>검색 결과 <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개${items.length >= 200 ? " 이상" : ""}</small></h2>
            <div class="prod-grid">${items.map(prodCard).join("")}</div>`
         : `<div class="empty" style="padding:40px 20px">“${esc(q)}” 결과가 없습니다.</div>`;
     }

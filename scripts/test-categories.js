@@ -117,6 +117,10 @@ const getJson = (u) => call("GET", u).then((r) => r.body);
   const keptAlias = (await getJson("/api/categories")).find((c) => c.id === "golf")
     .brands.find((b) => b.id === "pxg").alias;
   assert.equal(keptAlias, "피엑스지", "저장 뒤에도 남아 있어야 한다");
+  // 띄어쓴 말 — 낱말이 전부 맞아야 나온다 ("샤넬 가방"처럼 브랜드+종류로 찾는 경우)
+  assert.ok((await find("피엑스지 소품")).length, "브랜드와 분류를 같이 적어도 찾아야 한다");
+  assert.ok((await find("소품 피엑스지")).length, "적은 순서는 상관없어야 한다");
+  assert.equal((await find("피엑스지 없는말")).length, 0, "한 낱말이라도 안 맞으면 빠져야 한다");
   assert.equal((await find("%")).length, 0, "와일드카드는 글자 그대로 다뤄야 한다");
   assert.equal((await find("")).length, 0, "빈 검색은 결과 없음");
   const hidGolf = (await getJson("/api/admin/categories")).categories
