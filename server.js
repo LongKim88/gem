@@ -358,8 +358,9 @@ app.get("/api/my/profile", requireShop, (req, res) => {
 app.patch("/api/my/profile", requireShop, (req, res) => {
   const b = req.body || {};
   db.prepare(
-    "UPDATE shops SET tagline=?, area=?, intro=?, kakao=?, telegram=?, phone=?, address=?, map_url=? WHERE id=?"
+    "UPDATE shops SET name=?, tagline=?, area=?, intro=?, kakao=?, telegram=?, phone=?, address=?, map_url=? WHERE id=?"
   ).run(
+    String(b.name ?? req.shop.name).trim().slice(0, 60) || req.shop.name,
     b.tagline ?? req.shop.tagline, b.area ?? req.shop.area, b.intro ?? req.shop.intro,
     b.kakao ?? req.shop.kakao, b.telegram ?? req.shop.telegram, b.phone ?? req.shop.phone,
     b.address ?? req.shop.address, b.mapUrl ?? req.shop.map_url, req.shop.id

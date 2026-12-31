@@ -518,11 +518,12 @@
       <div class="card">
         <h2 class="sec">가게 정보</h2>
         <div class="field">
-          <label>가게명 · 카테고리</label>
-          <input value="${esc(p.name)}  ·  ${esc(catName(p.category))}" disabled />
-          <div class="hint2">가게명·카테고리는 본사(플랫폼)에서 관리합니다.</div>
+          <label>카테고리</label>
+          <input value="${esc(catName(p.category))}" disabled />
+          <div class="hint2">카테고리는 본사(플랫폼)에서 관리합니다.</div>
         </div>
         <form id="prof-form">
+          <div class="field"><label>가게명</label><input name="name" value="${esc(p.name)}" maxlength="60" /></div>
           <div class="field"><label>한줄소개</label><input name="tagline" value="${esc(p.tagline || "")}" placeholder="예: 데일리 여성 캐주얼" /></div>
           <div class="field"><label>지역</label><input name="area" value="${esc(p.area || "")}" placeholder="예: 동대문 · 온라인" /></div>
           <div class="field"><label>소개</label><textarea name="intro" placeholder="가게 소개를 입력하세요">${esc(p.intro || "")}</textarea></div>

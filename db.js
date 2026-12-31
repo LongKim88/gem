@@ -188,16 +188,15 @@ function seedIfEmpty() {
     username: "jem",
     password: "jem1234",
     role: "platform",
-    name: "베플리카 본사",
+    name: "럭셔리 도감 본사",
     tagline: "플랫폼 관리자",
   });
 
-  // === 직영 스토어(우리 직판) — 모든 상품을 베플리카가 직접 판매 ===
+  // === 판매 스토어 — 모든 상품을 럭셔리 도감이 직접 판매 ===
   // (B2B 입점/중간유통 마진 기능은 코드에 남아있으나 현재 비활성: 입점 벤더 없음)
   const storeId = insertShop({
-    username: "store", password: "store1234", role: "official", name: "베플리카",
-    tagline: "직영 스토어",
-    kakao: "https://open.kakao.com/o/여기에_오픈채팅_링크",
+    username: "store", password: "store1234", role: "official", name: "럭셔리 도감",
+    tagline: "",
   });
 
   // [상품명, 카테고리, 하위분류, 이미지슬러그, 가격, 설명, 브랜드]

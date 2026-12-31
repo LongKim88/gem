@@ -16,18 +16,10 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function real(v) {
-    return v && String(v).indexOf("여기에") === -1 ? v : "";
-  }
   async function api(path) {
     const r = await fetch(path, { headers: { Accept: "application/json" } });
     if (!r.ok) throw new Error("API " + r.status);
     return r.json();
-  }
-  function contactBtn(cls, url, label) {
-    return url
-      ? `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`
-      : `<button class="${cls}" type="button" onclick="window.__soon()">${label}</button>`;
   }
   function imgOrPlaceholder(url, icon, alt) {
     if (url && url.trim()) {
@@ -95,9 +87,9 @@
     app.innerHTML = `
       <div class="view">
         <section class="home-hero">
-          <span class="brand"><span class="logo">B</span>베플리카</span>
+          <span class="brand"><span class="logo">L</span>럭셔리 도감</span>
           <p class="hero-en">Golf &amp; Luxury Collection</p>
-          <p>${esc(shown.map((c) => c.name).join(" · "))}<br/>원하는 카테고리를 선택해 문의하세요.</p>
+          <p>${esc(shown.map((c) => c.name).join(" · "))}<br/>원하는 카테고리를 선택해 보세요.</p>
         </section>
         <form class="searchbar" onsubmit="return window.__search(this)">
           <input type="search" name="q" placeholder="상품명 · 브랜드로 검색" aria-label="상품 검색"
@@ -105,11 +97,8 @@
           <button type="submit" aria-label="검색">🔍</button>
         </form>
         <div class="grid grid-stack">${buttons}</div>
-        <div class="home-note">
-          💬 상품 문의·주문은 <b>카카오톡 오픈채팅</b>으로 바로 연결됩니다.
-        </div>
         <a class="admin-link" href="/admin">🔑 가게 관리자 로그인</a>
-        <div class="footer">© 베플리카</div>
+        <div class="footer">© 럭셔리 도감</div>
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -138,10 +127,10 @@
 
     app.innerHTML = `
       <div class="view">
-        ${topbar(brandName || cat.name, brandName ? cat.name : "직영 스토어", brand ? "#/cat/" + cat.id : "#/")}
+        ${topbar(brandName || cat.name, brandName ? cat.name : "", brand ? "#/cat/" + cat.id : "#/")}
         ${buttons ? `<div class="grid">${buttons}</div>`
                   : `<div class="empty" style="padding:40px 20px">상품이 준비 중입니다.</div>`}
-        <div class="footer">© 베플리카</div>
+        <div class="footer">© 럭셔리 도감</div>
       </div>`;
     markButtonArt();
     window.scrollTo(0, 0);
@@ -161,71 +150,6 @@
     });
   }
 
-  /* ---------- 화면 2-B': 구매대행 상담 페이지 ---------- */
-  async function renderConsult(cat, subcat) {
-    const sub = (cat.subcats || []).find((s) => s.id === subcat) || {};
-    loading();
-    let store = {};
-    try {
-      const d = await api("/api/direct/" + encodeURIComponent(cat.id) + "/products");
-      store = d.store || {};
-    } catch (e) {}
-    const kakao = real(store.kakao);
-    const phone = real(store.phone);
-
-    const steps = [
-      ["원하는 상품 알려주기", "브랜드·모델명, 또는 사진·상품 링크를 보내주세요."],
-      ["견적 안내", "상품가 · 수수료 · 배송비를 포함한 총 금액을 안내드립니다."],
-      ["결제 후 구매 진행", "확인해 주시면 현지에서 정품으로 구매를 진행합니다."],
-      ["배송 및 수령", "진행 상황을 단계별로 안내드리고 국내로 배송합니다."],
-    ];
-
-    app.innerHTML = `
-      <div class="view detail">
-        ${topbar(sub.name || cat.name, cat.name, "#/cat/" + cat.id)}
-
-        <section class="section consult-hero">
-          <h2>💬 ${esc(sub.name || "")} 구매대행 상담</h2>
-          <p>찾으시는 상품을 알려주시면 <b>대신 구매해서 배송</b>해 드립니다.<br/>
-             매장에 없는 모델도 문의해 주세요.</p>
-        </section>
-
-        <section class="section">
-          <h2>📋 진행 절차</h2>
-          <ol class="steps">
-            ${steps.map(([t, d]) => `
-              <li>
-                <div class="s-title">${esc(t)}</div>
-                <div class="s-desc">${esc(d)}</div>
-              </li>`).join("")}
-          </ol>
-        </section>
-
-        <section class="section">
-          <h2>📝 문의 시 알려주시면 빠릅니다</h2>
-          <ul class="tips">
-            <li>브랜드 / 모델명 (또는 상품 사진·링크)</li>
-            <li>사이즈 · 색상 등 옵션</li>
-            <li>희망 수량, 필요하신 시기</li>
-          </ul>
-        </section>
-
-        <section class="section consult-cta">
-          <a class="kakao-big" ${kakao ? `href="${esc(kakao)}" target="_blank" rel="noopener"` : `href="#" onclick="event.preventDefault();window.__soon()"`}>
-            💬 카카오톡 오픈채팅으로 상담하기
-          </a>
-          <p class="cta-note">${kakao ? "버튼을 누르면 오픈채팅으로 연결됩니다." : "상담 채널 준비 중입니다. 곧 오픈 예정입니다."}</p>
-        </section>
-
-        <div class="footer">© 베플리카 · 구매대행</div>
-      </div>
-      <div class="book-bar">
-        ${contactBtn("kakao", kakao, "💬 카카오 상담")}
-        ${phone ? `<a class="phone" href="tel:${esc(phone)}">📞 전화</a>` : ""}
-      </div>`;
-    window.scrollTo(0, 0);
-  }
-
   /* ---------- 브랜드 타일 — 대분류 다음 단계 ---------- */
   function renderBrandGrid(cat) {
     const buttons = (cat.brands || []).map((b) => `
@@ -242,7 +166,7 @@
       <div class="view">
         ${topbar(cat.name, "브랜드 선택", "#/")}
         <div class="grid">${buttons}</div>
-        <div class="footer">© 베플리카</div>
+        <div class="footer">© 럭셔리 도감</div>
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -250,19 +174,12 @@
   /* ---------- 상품 목록 — 대분류 › 브랜드 › 하위분류 ---------- */
   async function renderDirectCategory(cat, p1, p2) {
     const brands = cat.brands || [];
-    const useBrand = brands.length > 0 && !cat.consult;
+    const useBrand = brands.length > 0;
     const brand = useBrand ? p1 : "";
     const subcat = useBrand ? p2 : p1;
 
     // 1단계: 브랜드 선택
     if (useBrand && !brands.some((b) => b.id === brand)) return renderBrandGrid(cat);
-    // 구매대행: 하위분류 타일 → 상담 페이지
-    if (cat.consult) {
-      const subs = cat.subcats || [];
-      if (subs.length && !subs.some((x) => x.id === subcat)) return renderSubcatGrid(cat, subs, "");
-      return renderConsult(cat, subcat);
-    }
-
     loading();
     let data;
     try { data = await api("/api/direct/" + encodeURIComponent(cat.id) + "/products"); }
@@ -273,9 +190,6 @@
     if (!subs.some((x) => x.id === subcat)) return renderSubcatGrid(cat, subs, brand);
 
     const items = mine.filter((p) => p.subcat === subcat);
-    const store = data.store || {};
-    const kakao = real(store.kakao);
-    const phone = real(store.phone);
     const subName = (subs.find((x) => x.id === subcat) || {}).name || "";
     const brandName = (id) => (brands.find((b) => b.id === id) || {}).name || "";
 
@@ -294,13 +208,6 @@
       ? `<div class="prod-grid">${items.map((p) => prodCard(Object.assign({ category: cat.id }, p))).join("")}</div>`
       : `<div class="empty" style="padding:40px 20px">해당 상품이 준비 중입니다.</div>`;
 
-    const bookBar = (kakao || phone)
-      ? `<div class="book-bar">
-          ${contactBtn("kakao", kakao, "💬 카카오 문의")}
-          ${phone ? `<a class="phone" href="tel:${esc(phone)}">📞 전화</a>` : ""}
-        </div>`
-      : "";
-
     app.innerHTML = `
       <div class="view detail">
         ${topbar(
@@ -313,9 +220,8 @@
           <h2>${esc(subName)} <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
           ${grid}
         </section>
-        <div class="footer">© 베플리카 · 직영 판매 상품</div>
-      </div>
-      ${bookBar}`;
+        <div class="footer">© 럭셔리 도감</div>
+      </div>`;
     window.scrollTo(0, 0);
   }
 
@@ -337,7 +243,7 @@
           <button type="button" aria-label="검색">🔍</button>
         </form>
         <section class="section"><div id="q-results"><div class="empty">찾는 중…</div></div></section>
-        <div class="footer">© 베플리카</div>
+        <div class="footer">© 럭셔리 도감</div>
       </div>`;
     const input = document.getElementById("q-input");
     const out = document.getElementById("q-results");
@@ -375,12 +281,9 @@
       return;
     }
     const p = d.product;
-    const store = d.store || {};
     const cat = catMap[p.category] || {};
     const sub = (cat.subcats || []).find((x) => x.id === p.subcat) || {};
     const brand = (cat.brands || []).find((x) => x.id === p.brand) || {};
-    const kakao = real(store.kakao);
-    const phone = real(store.phone);
     let blocks = [];
     try { blocks = p.detail ? JSON.parse(p.detail) : []; } catch (e) {}
     // 뒤로: 온 경로가 있으면 그 목록으로, 없으면 홈
@@ -419,11 +322,7 @@
           </div>
         </section>
 
-        <div class="book-bar">
-          ${contactBtn("kakao", kakao, "💬 이 상품 문의")}
-          ${phone ? `<a class="phone" href="tel:${esc(phone)}">📞 전화</a>` : ""}
-        </div>
-        <div class="footer">© 베플리카 · 직영 판매 상품</div>
+        <div class="footer">© 럭셔리 도감</div>
       </div>`;
     window.scrollTo(0, 0);
   }
