@@ -654,6 +654,15 @@ async function rebuildThumbs() {
 
 /* 한 번만 도는 보수 작업 — 가격 칸에 '공식 홈 참고'로 들어간 상품을 '가격 문의'로 바꾼다.
    끝나면 표시해 두고 다신 안 한다. */
+function renameShops() {
+  if (db.prepare("SELECT value FROM settings WHERE key='shop_renamed'").get()) return;
+  const up = db.prepare("UPDATE shops SET name=? WHERE role=? AND name LIKE '베플리카%'");
+  const n = up.run("명품이야기", "official").changes + up.run("명품이야기 본사", "platform").changes;
+  db.prepare("INSERT INTO settings (key, value) VALUES ('shop_renamed', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .run(String(n));
+  console.log(`가게명 ${n}개를 바꿨습니다.`);
+}
+
 function relabelPrices() {
   if (db.prepare("SELECT value FROM settings WHERE key='price_relabel'").get()) return;
   const n = db.prepare("UPDATE products SET price='가격 문의' WHERE price='공식 홈 참고'").run().changes;
@@ -665,6 +674,7 @@ function relabelPrices() {
 app.listen(PORT, () => {
   console.log(`JEM 서버 실행 → http://localhost:${PORT}`);
   console.log(`관리자 페이지 → http://localhost:${PORT}/admin`);
+  renameShops();
   relabelPrices();
   rebuildThumbs().catch((e) => console.error("썸네일 재생성 실패:", e.message));
 });

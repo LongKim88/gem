@@ -188,14 +188,14 @@ function seedIfEmpty() {
     username: "jem",
     password: "jem1234",
     role: "platform",
-    name: "럭셔리 도감 본사",
+    name: "명품이야기 본사",
     tagline: "플랫폼 관리자",
   });
 
-  // === 판매 스토어 — 모든 상품을 럭셔리 도감이 직접 판매 ===
+  // === 판매 스토어 — 모든 상품을 명품이야기가 직접 판매 ===
   // (B2B 입점/중간유통 마진 기능은 코드에 남아있으나 현재 비활성: 입점 벤더 없음)
   const storeId = insertShop({
-    username: "store", password: "store1234", role: "official", name: "럭셔리 도감",
+    username: "store", password: "store1234", role: "official", name: "명품이야기",
     tagline: "",
   });
 
