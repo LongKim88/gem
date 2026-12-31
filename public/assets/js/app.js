@@ -87,7 +87,7 @@
     app.innerHTML = `
       <div class="view">
         <section class="home-hero">
-          <span class="brand"><span class="logo">명</span>명품이야기</span>
+          <span class="brand">명품이야기</span>
         </section>
         <form class="searchbar" onsubmit="return window.__search(this)">
           <input type="search" name="q" placeholder="상품명 · 브랜드로 검색" aria-label="상품 검색"
