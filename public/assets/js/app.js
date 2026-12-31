@@ -87,9 +87,7 @@
     app.innerHTML = `
       <div class="view">
         <section class="home-hero">
-          <span class="brand"><span class="logo">L</span>럭셔리 도감</span>
-          <p class="hero-en">Golf &amp; Luxury Collection</p>
-          <p>${esc(shown.map((c) => c.name).join(" · "))}<br/>원하는 카테고리를 선택해 보세요.</p>
+          <span class="brand"><span class="logo">명</span>명품이야기</span>
         </section>
         <form class="searchbar" onsubmit="return window.__search(this)">
           <input type="search" name="q" placeholder="상품명 · 브랜드로 검색" aria-label="상품 검색"
@@ -98,7 +96,7 @@
         </form>
         <div class="grid grid-stack">${buttons}</div>
         <a class="admin-link" href="/admin">🔑 가게 관리자 로그인</a>
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -130,7 +128,7 @@
         ${topbar(brandName || cat.name, brandName ? cat.name : "", brand ? "#/cat/" + cat.id : "#/")}
         ${buttons ? `<div class="grid">${buttons}</div>`
                   : `<div class="empty" style="padding:40px 20px">상품이 준비 중입니다.</div>`}
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     markButtonArt();
     window.scrollTo(0, 0);
@@ -166,7 +164,7 @@
       <div class="view">
         ${topbar(cat.name, "브랜드 선택", "#/")}
         <div class="grid">${buttons}</div>
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -220,7 +218,7 @@
           <h2>${esc(subName)} <small style="color:var(--muted);font-weight:600;font-size:12px">${items.length}개</small></h2>
           ${grid}
         </section>
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -243,7 +241,7 @@
           <button type="button" aria-label="검색">🔍</button>
         </form>
         <section class="section"><div id="q-results"><div class="empty">찾는 중…</div></div></section>
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     const input = document.getElementById("q-input");
     const out = document.getElementById("q-results");
@@ -322,7 +320,7 @@
           </div>
         </section>
 
-        <div class="footer">© 럭셔리 도감</div>
+        <div class="footer">© 명품이야기</div>
       </div>`;
     window.scrollTo(0, 0);
   }
